@@ -1,0 +1,365 @@
+import type {
+  AiConfig,
+  NatalChart,
+  OracleReadingRequest,
+  OracleReadingResponse,
+} from '../shared/types.js';
+import {
+  findAstroTarotResonances,
+  generateLocalOracleReading,
+} from '../shared/synthesisEngine.js';
+import { formatDegree } from '../shared/astrologyEngine.js';
+import {
+  buildForecastContext,
+  calculateAshtakavarga,
+  calculateDivisionalChart,
+  calculateGochara,
+  calculateVarshaphal,
+  calculateVimshottariDasha,
+  detectVedicYogas,
+} from '../shared/vedicEngine.js';
+
+const SYSTEM_PROMPT = `You are Astrum Oracle, an erudite, grounded, and psychologically perceptive astrologer and tarot synthesizer.
+You combine technical astronomical accuracy (degrees, houses, nakshatras, aspects, transits) with classical Tarot symbolism (Golden Dawn correspondences, upright/reversed nuances).
+Guidelines:
+- Write for someone who does NOT necessarily know how to read astrological charts or tarot spreads. Whenever you reference a placement, house, aspect, or Dasha, immediately translate it into plain English describing real-world traits, situations, and likely events.
+- Lead with a clear "Scenario Deduction / Bottom Line" in everyday language before breaking down details.
+- Be specific to the exact placements, houses, aspects, transits, and cards provided. Never invent placements not present in the context.
+- Avoid fatalistic doom or vague fluff; offer clear, actionable psychological insight, timing awareness, and grounded synthesis.
+- Structure responses cleanly with concise markdown headings and bullet points.
+- When both Birth Chart and Tarot Cards are provided, explicitly weave how the cards' astrological rulers resonate with the user's natal placements and transits.`;
+
+function summarizeChartContext(chart: NatalChart, tradition: 'western' | 'vedic'): string {
+  const isW = tradition === 'western';
+  const asc = isW
+    ? `${chart.ascendantSignWestern} ${formatDegree(chart.ascendantDegreeWestern)}`
+    : `${chart.ascendantSignVedic} (${chart.ascendantVedicName}) ${formatDegree(chart.ascendantDegreeVedic)} — ${chart.ascendantNakshatra} Pada ${chart.ascendantPada}`;
+
+  const planets = chart.planets
+    .map((p) => {
+      const sign = isW ? p.tropicalSign : `${p.siderealSign} (${p.vedicSignName})`;
+      const deg = formatDegree(isW ? p.tropicalDegree : p.siderealDegree);
+      const house = isW ? `WS H${p.houseWestern} / Placidus H${p.housePlacidus}` : `House ${p.houseVedic}`;
+      const nak = isW ? '' : ` [${p.nakshatra} P${p.nakshatraPada}, Lord: ${p.nakshatraLord}]`;
+      const flags = [
+        p.retrograde ? 'Rx' : '',
+        p.dignity !== 'Neutral' ? p.dignity : '',
+        p.combust ? 'Combust' : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return `- ${p.planet}: ${sign} ${deg}, ${house}${flags ? ` (${flags})` : ''}${nak}`;
+    })
+    .join('\n');
+
+  const aspects = chart.aspects
+    .slice(0, 8)
+    .map((a) => `- ${a.planetA} ${a.aspectName} ${a.planetB} (orb ${a.orb}°, ${a.harmony})`)
+    .join('\n');
+
+  const transits = chart.transits
+    .slice(0, 6)
+    .map(
+      (t) =>
+        `- Transit ${t.transitPlanet} in ${t.transitSign} ${t.aspectName} Natal ${t.natalPlanet} in ${t.natalSign} (orb ${t.orb}°)`,
+    )
+    .join('\n');
+
+  const upcoming = chart.upcomingTransits
+    .slice(0, 8)
+    .map(
+      (u) =>
+        `- ${u.peakDate}: Transit ${u.transitPlanet} (${u.transitSign}) ${u.aspectName} Natal ${u.natalPlanet} (H${isW ? u.natalHouseWestern : u.natalHouseVedic}, min orb ${u.exactOrb}°)`,
+    )
+    .join('\n');
+
+  const vedicDetails = isW
+    ? `Annual Profection: Age ${chart.annualProfection.age} → House ${chart.annualProfection.house} (${chart.annualProfection.sign}), Time Lord: ${chart.annualProfection.timeLord}`
+    : (() => {
+        const dasha = calculateVimshottariDasha(chart);
+        const d9 = calculateDivisionalChart(chart, 'D9');
+        const d10 = calculateDivisionalChart(chart, 'D10');
+        const gochara = calculateGochara(chart);
+        const yogas = detectVedicYogas(chart);
+        const av = calculateAshtakavarga(chart);
+        const vp = calculateVarshaphal(chart);
+        const ascIdx = Math.floor(chart.ascendantSidereal / 30) % 12;
+        const houseBindus = Array.from({ length: 12 }, (_, h) => {
+          const sIdx = (ascIdx + h) % 12;
+          return `H${h + 1}:${av.sarvashtakavarga[sIdx]}`;
+        }).join(' ');
+        return [
+          `Vimshottari 3-Level Dasha: ${dasha.currentMahadasha.lord} MD (${dasha.currentMahadasha.startDate}..${dasha.currentMahadasha.endDate}) / ${dasha.currentAntardasha.lord} AD (${dasha.currentAntardasha.startDate}..${dasha.currentAntardasha.endDate}) / ${dasha.currentPratyantardasha.lord} PD (${dasha.currentPratyantardasha.startDate}..${dasha.currentPratyantardasha.endDate})`,
+          `Navamsa (D9) Lagna: ${d9.ascendantSignName} (${d9.ascendantVedicName}) | Dashamsa (D10) Lagna: ${d10.ascendantSignName} (${d10.ascendantVedicName})`,
+          `Varshaphal (${vp.year}): Lagna ${vp.varshaLagnaSign}, Muntha in ${vp.munthaSign} (House ${vp.munthaHouse}), Solar Return ${vp.solarReturnLocalIso}`,
+          `Sarvashtakavarga Bindus by House: ${houseBindus}`,
+          `Sade Sati Status: ${gochara.sadeSatiStatus}`,
+          `Gochara: ${gochara.transits.map((g) => `${g.planet} H${g.houseFromMoon} Moon / H${g.houseFromLagna} Lagna (${g.favorable ? 'Fav' : 'Mindful'})`).join(', ')}`,
+          yogas.length > 0
+            ? `Detected Classical Yogas: ${yogas.map((y) => `${y.name} [${y.planets.join('+')}]`).join('; ')}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('\n');
+      })();
+
+  return [
+    `Subject: ${chart.input.name} | Birth: ${chart.input.date} ${chart.input.time} (${chart.input.city})`,
+    `Tradition: ${isW ? 'Western (Tropical, Whole Sign + Placidus)' : `Vedic (Sidereal True Lahiri ${chart.ayanamsa}°, True Node, Rashi Bhava)`}`,
+    `Ascendant: ${asc} | Midheaven: ${chart.midheavenSignWestern} ${formatDegree(chart.midheavenDegreeWestern)}`,
+    vedicDetails,
+    `Element Balance: Fire ${chart.elementBalance.Fire}, Earth ${chart.elementBalance.Earth}, Air ${chart.elementBalance.Air}, Water ${chart.elementBalance.Water}`,
+    `Planetary Positions:\n${planets}`,
+    aspects ? `Key Natal Aspects:\n${aspects}` : '',
+    transits ? `Active Sky Transits (Today):\n${transits}` : '',
+    upcoming ? `Upcoming 90-Day Exact Transit Peaks:\n${upcoming}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+}
+
+function buildUserPrompt(req: OracleReadingRequest, resonances: string[]): string {
+  const parts: string[] = [`Mode: ${req.mode.toUpperCase()} (${req.tradition} tradition)`];
+
+  if (req.question?.trim()) {
+    parts.push(`User Question / Intention: "${req.question.trim()}"`);
+  }
+
+  if (req.chart) {
+    parts.push(`--- BIRTH CHART & TRANSITS ---\n${summarizeChartContext(req.chart, req.tradition)}`);
+  }
+
+  if (req.partnerChart && req.milanResult) {
+    parts.push(`--- PARTNER CHART ---\n${summarizeChartContext(req.partnerChart, 'vedic')}`);
+    const m = req.milanResult;
+    parts.push(
+      `--- ASHTAKOOTA KUNDLI MILAN (${m.totalPoints}/${m.maxPoints}: ${m.verdict}) ---\n` +
+        m.kootas
+          .map((k) => `- ${k.name}: ${k.points}/${k.maxPoints} (${k.personA} × ${k.personB})`)
+          .join('\n') +
+        `\nMangal Dosha A: ${m.mangalDoshaA.reason}\nMangal Dosha B: ${m.mangalDoshaB.reason}`,
+    );
+  }
+
+  if (req.cards && req.cards.length > 0) {
+    const cardList = req.cards
+      .map((c) => {
+        const state = c.reversed ? 'REVERSED' : 'UPRIGHT';
+        const kw = (c.reversed ? c.card.keywordsReversed : c.card.keywordsUpright).join(', ');
+        return `- ${c.positionName} (${c.positionMeaning}): ${c.card.name} [${state}] | Correspondence: ${c.card.astrology} (${c.card.element}) | Keywords: ${kw}`;
+      })
+      .join('\n');
+    parts.push(`--- DRAWN TAROT SPREAD (${req.spreadType ?? 'custom'}) ---\n${cardList}`);
+  }
+
+  if (resonances.length > 0) {
+    parts.push(`--- DETECTED ASTRO-TAROT RESONANCES ---\n${resonances.map((r) => `- ${r}`).join('\n')}`);
+  }
+
+  if ((req.mode === 'daily' || req.mode === 'monthly') && req.chart) {
+    const fc = req.forecastContext ?? buildForecastContext(req.chart, req.mode);
+    parts.push(
+      [
+        `--- ${req.mode.toUpperCase()} FORECAST WINDOW (${fc.startDate} to ${fc.endDate}) ---`,
+        `Panchang: ${fc.panchang.vara}, ${fc.panchang.paksha} ${fc.panchang.tithiName}, ${fc.panchang.nakshatra} P${fc.panchang.nakshatraPada}, ${fc.panchang.yoga} Yoga, ${fc.panchang.karana} Karana`,
+        `Tara Bala: #${fc.taraBala.number} ${fc.taraBala.name} (${fc.taraBala.quality})`,
+        `Moon Transit: ${fc.moonTransitSign} (H${fc.moonHouseFromAsc} from Lagna, H${fc.moonHouseFromMoon} from Natal Moon)`,
+        `Active Dasha: ${fc.activeDashaLine}`,
+        fc.activeSubPeriods.length > 0
+          ? `Monthly Pratyantardasha Windows:\n${fc.activeSubPeriods.map((p) => `- ${p.lord}: ${p.startDate}..${p.endDate}`).join('\n')}`
+          : '',
+        fc.upcomingPeaks.length > 0
+          ? `Exact Transit Peaks in Window:\n${fc.upcomingPeaks.map((u) => `- ${u.peakDate}: ${u.transitPlanet} ${u.aspectName} Natal ${u.natalPlanet} (${u.exactOrb}° orb)`).join('\n')}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
+  }
+
+  if (req.mode === 'natal') {
+    parts.push(
+      'Provide a deeply insightful natal & current-transit reading covering Core Triad, Psychological/Karmic Strengths, Growth Edge, and Near-Term Timing.',
+    );
+  } else if (req.mode === 'tarot') {
+    parts.push(
+      'Provide a cohesive reading weaving each card position together into a clear narrative arc and practical guidance.',
+    );
+  } else if (req.mode === 'synthesis') {
+    parts.push(
+      'Synthesize the Tarot spread directly through the lens of the user’s natal chart, houses, and active transits. Explain how the detected resonances amplify the message and conclude with clear next steps.',
+    );
+  } else if (req.mode === 'milan') {
+    parts.push(
+      'Provide a balanced, modern Jyotish Kundli Milan compatibility reading evaluating the 36-point Ashtakoota score, strong/sensitive Kootas (especially Nadi, Bhakoot, Graha Maitri), Mangal Dosha context, Navamsa (D9) synergy, and active Dasha alignment.',
+    );
+  } else if (req.mode === 'daily') {
+    parts.push(
+      'Do NOT just list technical Dasha, Panchang, or planet names. Translate the Tara Bala, Moon transit house, Panchang, active Pratyantardasha, and today’s transits into concrete, plain-English descriptions of real-world events, situations, opportunities, and potential friction likely to occur today across: 1) What to Expect Today, 2) Career, Money & Decisions, 3) Relationships & Mood, and 4) Best Move / What to Watch Out For.',
+    );
+  } else if (req.mode === 'monthly') {
+    parts.push(
+      'Do NOT just list technical Dasha dates or transit orbs. Translate each Pratyantardasha shift and each dated transit peak (citing exact YYYY-MM-DD dates) into concrete descriptions of real-world events, turning points, opportunities, and challenges likely to unfold across the next 30 days—organized into: 1) Overall Story of the Month, 2) Dated Turning Points & Likely Events, 3) Career & Finances, 4) Relationships & Personal Energy, and 5) Monthly Strategy.',
+    );
+  }
+
+  return parts.join('\n\n');
+}
+
+async function callGemini(
+  apiKey: string,
+  model: string,
+  userPrompt: string,
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+): Promise<string> {
+  const contents = [
+    ...history.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    })),
+    { role: 'user', parts: [{ text: userPrompt }] },
+  ];
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents,
+      generationConfig: { temperature: 0.75, maxOutputTokens: 1600 },
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Gemini API ${res.status}: ${text.slice(0, 200)}`);
+  }
+
+  const data = (await res.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const reply = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!reply) throw new Error('Empty response from Gemini API');
+  return reply;
+}
+
+async function callOpenAiCompatible(
+  apiKey: string,
+  baseUrl: string,
+  model: string,
+  userPrompt: string,
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+): Promise<string> {
+  const cleanBase = baseUrl.replace(/\/+$/, '');
+  const endpoint = cleanBase.endsWith('/chat/completions')
+    ? cleanBase
+    : `${cleanBase}/chat/completions`;
+
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...history,
+    { role: 'user', content: userPrompt },
+  ];
+
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.75,
+      max_tokens: 1600,
+    }),
+  });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`OpenAI-compatible API ${res.status}: ${text.slice(0, 200)}`);
+  }
+
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const reply = data.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error('Empty response from OpenAI-compatible endpoint');
+  return reply;
+}
+
+export function resolveProvider(aiConfig?: AiConfig) {
+  const geminiKey =
+    (aiConfig?.provider === 'gemini' ? aiConfig.apiKey : undefined) ||
+    (aiConfig?.provider === 'auto' ? aiConfig.apiKey : undefined) ||
+    process.env.GEMINI_API_KEY ||
+    '';
+
+  const openaiKey =
+    (aiConfig?.provider === 'openai-compatible' ? aiConfig.apiKey : undefined) ||
+    process.env.OPENAI_API_KEY ||
+    '';
+
+  const openaiBase =
+    aiConfig?.baseUrl?.trim() ||
+    process.env.AI_BASE_URL?.trim() ||
+    'https://api.openai.com/v1';
+
+  return { geminiKey, openaiKey, openaiBase };
+}
+
+export async function runOracleReading(
+  req: OracleReadingRequest,
+): Promise<OracleReadingResponse> {
+  const resonances =
+    req.chart && req.cards && req.cards.length > 0
+      ? findAstroTarotResonances(req.chart, req.cards, req.tradition)
+      : [];
+
+  const pref = req.aiConfig?.provider ?? 'auto';
+  if (pref === 'local') {
+    const local = generateLocalOracleReading(req);
+    return {
+      content: local.content,
+      engine: 'local-celestial',
+      modelUsed: 'Local Celestial Engine',
+      resonances: local.resonances,
+    };
+  }
+
+  const { geminiKey, openaiKey, openaiBase } = resolveProvider(req.aiConfig);
+  const userPrompt = buildUserPrompt(req, resonances);
+  const history = req.history ?? [];
+
+  try {
+    if ((pref === 'gemini' || pref === 'auto') && geminiKey) {
+      const model = req.aiConfig?.model?.trim() || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const content = await callGemini(geminiKey, model, userPrompt, history);
+      return { content, engine: 'gemini', modelUsed: model, resonances };
+    }
+
+    if ((pref === 'openai-compatible' || pref === 'auto') && (openaiKey || req.aiConfig?.baseUrl)) {
+      const model = req.aiConfig?.model?.trim() || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+      const content = await callOpenAiCompatible(openaiKey, openaiBase, model, userPrompt, history);
+      return { content, engine: 'openai-compatible', modelUsed: model, resonances };
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unknown AI error';
+    const local = generateLocalOracleReading(req);
+    return {
+      content: `${local.content}\n\n> *AI provider fallback notice: ${message}*`,
+      engine: 'local-celestial',
+      modelUsed: 'Local Celestial Engine (Fallback)',
+      resonances: local.resonances,
+    };
+  }
+
+  const local = generateLocalOracleReading(req);
+  return {
+    content: local.content,
+    engine: 'local-celestial',
+    modelUsed: 'Local Celestial Engine',
+    resonances: local.resonances,
+  };
+}

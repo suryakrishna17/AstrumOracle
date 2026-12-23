@@ -1,0 +1,287 @@
+export type AstrologyTradition = 'western' | 'vedic';
+
+export type ZodiacElement = 'Fire' | 'Earth' | 'Air' | 'Water';
+export type ZodiacModality = 'Cardinal' | 'Fixed' | 'Mutable';
+
+export interface BirthInput {
+  id?: string;
+  name: string;
+  date: string; // YYYY-MM-DD
+  time: string; // HH:MM (24h)
+  city: string;
+  latitude: number;
+  longitude: number;
+  timezoneOffsetHours: number; // e.g., 5.5 for IST
+  nodeType?: 'mean' | 'true';
+}
+
+export interface PlanetPosition {
+  planet: string;
+  symbol: string;
+  tropicalLongitude: number; // 0..360
+  siderealLongitude: number; // 0..360 (Lahiri)
+  tropicalSign: string;
+  tropicalSignIndex: number;
+  tropicalDegree: number; // 0..30
+  siderealSign: string;
+  siderealSignIndex: number;
+  siderealDegree: number;
+  vedicSignName: string;
+  nakshatra: string;
+  nakshatraPada: number;
+  nakshatraLord: string;
+  houseWestern: number; // 1..12 Whole Sign
+  housePlacidus: number; // 1..12 Placidus
+  houseVedic: number; // 1..12 Rashi Bhava
+  retrograde: boolean;
+  dignity: 'Exalted' | 'Own Sign' | 'Debilitated' | 'Neutral';
+  combust: boolean;
+}
+
+export interface AspectInfo {
+  planetA: string;
+  planetB: string;
+  aspectName: 'Conjunction' | 'Sextile' | 'Square' | 'Trine' | 'Opposition';
+  angle: number;
+  orb: number;
+  harmony: 'harmonious' | 'challenging' | 'intense';
+}
+
+export interface TransitHighlight {
+  transitPlanet: string;
+  natalPlanet: string;
+  aspectName: string;
+  orb: number;
+  transitSign: string;
+  natalSign: string;
+}
+
+export interface DashaPeriod {
+  lord: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  years: number;
+  isCurrent: boolean;
+}
+
+export interface UpcomingTransitPeak {
+  peakDate: string; // YYYY-MM-DD
+  transitPlanet: string;
+  natalPlanet: string;
+  aspectName: string;
+  exactOrb: number;
+  transitSign: string;
+  natalHouseWestern: number;
+  natalHouseVedic: number;
+}
+
+export interface AnnualProfection {
+  age: number;
+  house: number;
+  sign: string;
+  timeLord: string;
+}
+
+export interface GocharaTransit {
+  planet: string;
+  currentSign: string;
+  houseFromMoon: number;
+  houseFromLagna: number;
+  favorable: boolean;
+  note: string;
+}
+
+export interface AshtakavargaTable {
+  signs: string[];
+  planets: Record<string, number[]>; // 12 values (Aries..Pisces)
+  sarvashtakavarga: number[]; // 12 totals summing to 337
+}
+
+export interface VarshaphalResult {
+  year: number;
+  completedYears: number;
+  solarReturnLocalIso: string;
+  varshaLagnaSign: string;
+  varshaLagnaVedic: string;
+  munthaSign: string;
+  munthaVedic: string;
+  munthaHouse: number;
+  chart: DivisionalChart;
+  muddaDashas: DashaPeriod[];
+}
+
+export interface VedicYoga {
+  name: string;
+  planets: string[];
+  effect: string;
+}
+
+export interface VimshottariSummary {
+  birthNakshatra: string;
+  birthNakshatraLord: string;
+  balanceYearsAtBirth: number;
+  currentMahadasha: DashaPeriod;
+  currentAntardasha: DashaPeriod;
+  currentPratyantardasha: DashaPeriod;
+  mahadashas: DashaPeriod[];
+  currentAntardashas: DashaPeriod[];
+  currentPratyantardashas: DashaPeriod[];
+}
+
+export interface DivisionalPlacement {
+  planet: string;
+  symbol: string;
+  signIndex: number;
+  signName: string;
+  vedicSignName: string;
+  house: number;
+  retrograde: boolean;
+}
+
+export interface DivisionalChart {
+  division: 'D1' | 'D9' | 'D10' | 'SR';
+  label: string;
+  ascendantSignIndex: number;
+  ascendantSignName: string;
+  ascendantVedicName: string;
+  placements: DivisionalPlacement[];
+}
+
+export interface PanchangInfo {
+  dateIso: string;
+  vara: string;
+  varaLord: string;
+  tithiNumber: number;
+  tithiName: string;
+  paksha: 'Shukla' | 'Krishna';
+  nakshatra: string;
+  nakshatraPada: number;
+  yoga: string;
+  karana: string;
+}
+
+export interface AshtakootaItem {
+  name: string;
+  maxPoints: number;
+  points: number;
+  personA: string;
+  personB: string;
+  note: string;
+}
+
+export interface KundliMilanResult {
+  totalPoints: number;
+  maxPoints: 36;
+  verdict: string;
+  kootas: AshtakootaItem[];
+  mangalDoshaA: { hasDosha: boolean; house: number; reason: string };
+  mangalDoshaB: { hasDosha: boolean; house: number; reason: string };
+}
+
+export interface NatalChart {
+  input: BirthInput;
+  utcIso: string;
+  ayanamsa: number;
+  ascendantTropical: number;
+  ascendantSidereal: number;
+  ascendantSignWestern: string;
+  ascendantDegreeWestern: number;
+  ascendantSignVedic: string;
+  ascendantVedicName: string;
+  ascendantDegreeVedic: number;
+  ascendantNakshatra: string;
+  ascendantPada: number;
+  midheavenTropical: number;
+  midheavenSignWestern: string;
+  midheavenDegreeWestern: number;
+  placidusCusps: number[];
+  annualProfection: AnnualProfection;
+  planets: PlanetPosition[];
+  aspects: AspectInfo[];
+  transits: TransitHighlight[];
+  upcomingTransits: UpcomingTransitPeak[];
+  elementBalance: Record<ZodiacElement, number>;
+  modalityBalance: Record<ZodiacModality, number>;
+}
+
+export type TarotArcana = 'Major' | 'Wands' | 'Cups' | 'Swords' | 'Pentacles';
+export type SpreadType = 'daily' | 'three-card' | 'celtic-cross';
+
+export interface TarotCard {
+  id: string;
+  number: number;
+  name: string;
+  arcana: TarotArcana;
+  element: ZodiacElement;
+  astrology: string; // e.g., "Uranus / Aquarius", "Mars in Aries"
+  keywordsUpright: string[];
+  keywordsReversed: string[];
+  meaningUpright: string;
+  meaningReversed: string;
+  synthesisPromptHint: string;
+}
+
+export interface DrawnTarotCard {
+  card: TarotCard;
+  positionIndex: number;
+  positionName: string;
+  positionMeaning: string;
+  reversed: boolean;
+}
+
+export interface AiConfig {
+  provider: 'auto' | 'gemini' | 'openai-compatible' | 'local';
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
+}
+
+export interface ForecastContext {
+  horizon: 'daily' | 'monthly';
+  startDate: string;
+  endDate: string;
+  panchang: PanchangInfo;
+  taraBala: { number: number; name: string; quality: 'Auspicious' | 'Mixed' | 'Caution' };
+  moonTransitSign: string;
+  moonHouseFromAsc: number;
+  moonHouseFromMoon: number;
+  activeDashaLine: string;
+  upcomingPeaks: UpcomingTransitPeak[];
+  activeSubPeriods: DashaPeriod[];
+}
+
+export interface OracleReadingRequest {
+  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'chat';
+  tradition: AstrologyTradition;
+  chart?: NatalChart;
+  partnerChart?: NatalChart;
+  milanResult?: KundliMilanResult;
+  forecastContext?: ForecastContext;
+  spreadType?: SpreadType;
+  cards?: DrawnTarotCard[];
+  question?: string;
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+  aiConfig?: AiConfig;
+}
+
+export interface OracleReadingResponse {
+  content: string;
+  engine: 'gemini' | 'openai-compatible' | 'local-celestial';
+  modelUsed: string;
+  resonances?: string[];
+}
+
+export interface JournalEntry {
+  id: string;
+  createdAt: string;
+  title: string;
+  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly';
+  tradition: AstrologyTradition;
+  profileName?: string;
+  question?: string;
+  spreadType?: SpreadType;
+  cards?: Array<{ name: string; reversed: boolean; positionName: string }>;
+  reading: string;
+  engine: string;
+  notes?: string;
+}

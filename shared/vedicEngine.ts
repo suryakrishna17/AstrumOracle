@@ -1,0 +1,1004 @@
+import { Body, Ecliptic, EclipticGeoMoon, GeoVector, MakeTime, SunPosition } from 'astronomy-engine';
+import {
+  NAKSHATRAS,
+  TROPICAL_SIGNS,
+  VEDIC_SIGN_NAMES,
+  calculateAscendantAndMC,
+  calculateLahiriAyanamsa,
+  calculateUpcomingTransits,
+  getNakshatraInfo,
+  normalizeDeg,
+} from './astrologyEngine.js';
+import type {
+  AshtakavargaTable,
+  AshtakootaItem,
+  DashaPeriod,
+  DivisionalChart,
+  DivisionalPlacement,
+  ForecastContext,
+  GocharaTransit,
+  KundliMilanResult,
+  NatalChart,
+  PanchangInfo,
+  VarshaphalResult,
+  VedicYoga,
+  VimshottariSummary,
+} from './types.js';
+
+const DASHA_SEQUENCE: Array<{ lord: string; years: number }> = [
+  { lord: 'Ketu', years: 7 },
+  { lord: 'Venus', years: 20 },
+  { lord: 'Sun', years: 6 },
+  { lord: 'Moon', years: 10 },
+  { lord: 'Mars', years: 7 },
+  { lord: 'Rahu', years: 18 },
+  { lord: 'Jupiter', years: 16 },
+  { lord: 'Saturn', years: 19 },
+  { lord: 'Mercury', years: 17 },
+];
+
+// 365.25 Julian year aligns directly with AstroSage / Parashari Vimshottari Dasha dates
+const MS_PER_YEAR = 365.25 * 24 * 3600 * 1000;
+
+function toYmd(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function getAntardashasForMahadasha(
+  mahadasha: DashaPeriod,
+  targetMs: number = Date.now(),
+): DashaPeriod[] {
+  const startIdx = DASHA_SEQUENCE.findIndex((d) => d.lord === mahadasha.lord);
+  const startMs = new Date(`${mahadasha.startDate}T00:00:00Z`).getTime();
+  const totalMahaMs =
+    new Date(`${mahadasha.endDate}T00:00:00Z`).getTime() - startMs;
+
+  let cursor = startMs;
+  const result: DashaPeriod[] = [];
+
+  for (let i = 0; i < 9; i++) {
+    const seq = DASHA_SEQUENCE[(startIdx + i) % 9];
+    const subYears = (mahadasha.years * seq.years) / 120;
+    const subMs = totalMahaMs * (seq.years / 120);
+    const end = cursor + subMs;
+    result.push({
+      lord: seq.lord,
+      startDate: toYmd(cursor),
+      endDate: toYmd(end),
+      years: Number(subYears.toFixed(2)),
+      isCurrent: targetMs >= cursor && targetMs < end,
+    });
+    cursor = end;
+  }
+
+  return result;
+}
+
+export function getPratyantardashasForAntardasha(
+  antardasha: DashaPeriod,
+  targetMs: number = Date.now(),
+): DashaPeriod[] {
+  const startIdx = DASHA_SEQUENCE.findIndex((d) => d.lord === antardasha.lord);
+  const startMs = new Date(`${antardasha.startDate}T00:00:00Z`).getTime();
+  const totalAdMs =
+    new Date(`${antardasha.endDate}T00:00:00Z`).getTime() - startMs;
+
+  let cursor = startMs;
+  const result: DashaPeriod[] = [];
+
+  for (let i = 0; i < 9; i++) {
+    const seq = DASHA_SEQUENCE[(startIdx + i) % 9];
+    const subYears = (antardasha.years * seq.years) / 120;
+    const subMs = totalAdMs * (seq.years / 120);
+    const end = cursor + subMs;
+    result.push({
+      lord: seq.lord,
+      startDate: toYmd(cursor),
+      endDate: toYmd(end),
+      years: Number(subYears.toFixed(3)),
+      isCurrent: targetMs >= cursor && targetMs < end,
+    });
+    cursor = end;
+  }
+
+  return result;
+}
+
+/**
+ * Computes the 120-year Vimshottari Mahadasha, Antardasha & Pratyantardasha timeline
+ * from the exact sidereal longitude of the natal Moon.
+ */
+export function calculateVimshottariDasha(
+  chart: NatalChart,
+  targetDate: Date = new Date(),
+): VimshottariSummary {
+  const moon = chart.planets.find((p) => p.planet === 'Moon')!;
+  const nakSize = 360 / 27;
+  const nakIdx = Math.min(26, Math.floor(moon.siderealLongitude / nakSize));
+  const nak = NAKSHATRAS[nakIdx];
+
+  const elapsedFraction = (moon.siderealLongitude - nakIdx * nakSize) / nakSize;
+  const remainingFraction = 1 - elapsedFraction;
+
+  const startSeqIdx = DASHA_SEQUENCE.findIndex((d) => d.lord === nak.lord);
+  const firstLord = DASHA_SEQUENCE[startSeqIdx];
+  const balanceYears = firstLord.years * remainingFraction;
+
+  const birthMs = new Date(chart.utcIso).getTime();
+  const targetMs = targetDate.getTime();
+
+  let cursor = birthMs;
+  const mahadashas: DashaPeriod[] = [];
+
+  for (let i = 0; i < 9; i++) {
+    const seq = DASHA_SEQUENCE[(startSeqIdx + i) % 9];
+    const durYears = i === 0 ? balanceYears : seq.years;
+    const end = cursor + durYears * MS_PER_YEAR;
+    mahadashas.push({
+      lord: seq.lord,
+      startDate: toYmd(cursor),
+      endDate: toYmd(end),
+      years: Number(durYears.toFixed(2)),
+      isCurrent: targetMs >= cursor && targetMs < end,
+    });
+    cursor = end;
+  }
+
+  const currentMahadasha =
+    mahadashas.find((m) => m.isCurrent) ?? mahadashas[mahadashas.length - 1];
+
+  // For Antardasha proportioning, use the canonical full Mahadasha window
+  // (ending at currentMahadasha.endDate) when on the birth balance Mahadasha.
+  const fullMahaYears =
+    DASHA_SEQUENCE.find((d) => d.lord === currentMahadasha.lord)?.years ??
+    currentMahadasha.years;
+  const mahaEndMs = new Date(`${currentMahadasha.endDate}T00:00:00Z`).getTime();
+  const canonicalStartMs = mahaEndMs - fullMahaYears * MS_PER_YEAR;
+  const canonicalMaha: DashaPeriod = {
+    ...currentMahadasha,
+    startDate: toYmd(canonicalStartMs),
+    years: fullMahaYears,
+  };
+
+  const currentAntardashas = getAntardashasForMahadasha(canonicalMaha, targetMs);
+  const currentAntardasha =
+    currentAntardashas.find((a) => a.isCurrent) ??
+    currentAntardashas[currentAntardashas.length - 1];
+
+  const currentPratyantardashas = getPratyantardashasForAntardasha(
+    currentAntardasha,
+    targetMs,
+  );
+  const currentPratyantardasha =
+    currentPratyantardashas.find((p) => p.isCurrent) ??
+    currentPratyantardashas[currentPratyantardashas.length - 1];
+
+  return {
+    birthNakshatra: nak.name,
+    birthNakshatraLord: nak.lord,
+    balanceYearsAtBirth: Number(balanceYears.toFixed(2)),
+    currentMahadasha,
+    currentAntardasha,
+    currentPratyantardasha,
+    mahadashas,
+    currentAntardashas,
+    currentPratyantardashas,
+  };
+}
+
+function getDivisionalSignIndex(sidLon: number, division: 'D1' | 'D9' | 'D10'): number {
+  const lon = normalizeDeg(sidLon);
+  const rashiIdx = Math.floor(lon / 30) % 12;
+  const degInSign = lon % 30;
+
+  if (division === 'D1') return rashiIdx;
+  if (division === 'D9') {
+    // Navamsa: continuous 3°20' segments around the zodiac starting from Aries at 0° Aries
+    return Math.floor(lon / (30 / 9)) % 12;
+  }
+
+  // Dashamsa (D10): each sign split into ten 3° parts.
+  // Odd signs (0=Aries, 2=Gemini...) start counting from same sign;
+  // Even signs (1=Taurus, 3=Cancer...) start counting from 9th sign from it (+8).
+  const part = Math.min(9, Math.floor(degInSign / 3));
+  const startSign = rashiIdx % 2 === 0 ? rashiIdx : (rashiIdx + 8) % 12;
+  return (startSign + part) % 12;
+}
+
+export function calculateDivisionalChart(
+  chart: NatalChart,
+  division: 'D1' | 'D9' | 'D10',
+): DivisionalChart {
+  const labels: Record<'D1' | 'D9' | 'D10', string> = {
+    D1: 'Rashi (D1 — Body & Life)',
+    D9: 'Navamsa (D9 — Dharma & Partnership)',
+    D10: 'Dashamsa (D10 — Career & Karma)',
+  };
+
+  const ascSignIndex = getDivisionalSignIndex(chart.ascendantSidereal, division);
+  const placements: DivisionalPlacement[] = chart.planets.map((p) => {
+    const signIndex = getDivisionalSignIndex(p.siderealLongitude, division);
+    const house = ((signIndex - ascSignIndex + 12) % 12) + 1;
+    return {
+      planet: p.planet,
+      symbol: p.symbol,
+      signIndex,
+      signName: TROPICAL_SIGNS[signIndex],
+      vedicSignName: VEDIC_SIGN_NAMES[signIndex],
+      house,
+      retrograde: p.retrograde,
+    };
+  });
+
+  return {
+    division,
+    label: labels[division],
+    ascendantSignIndex: ascSignIndex,
+    ascendantSignName: TROPICAL_SIGNS[ascSignIndex],
+    ascendantVedicName: VEDIC_SIGN_NAMES[ascSignIndex],
+    placements,
+  };
+}
+
+const VARA_NAMES: Array<{ name: string; lord: string }> = [
+  { name: 'Ravivara (Sunday)', lord: 'Sun' },
+  { name: 'Somavara (Monday)', lord: 'Moon' },
+  { name: 'Mangalavara (Tuesday)', lord: 'Mars' },
+  { name: 'Budhavara (Wednesday)', lord: 'Mercury' },
+  { name: 'Guruvara (Thursday)', lord: 'Jupiter' },
+  { name: 'Shukravara (Friday)', lord: 'Venus' },
+  { name: 'Shanivara (Saturday)', lord: 'Saturn' },
+];
+
+const TITHI_NAMES = [
+  'Pratipada', 'Dwitiya', 'Tritiya', 'Chaturthi', 'Panchami',
+  'Shashthi', 'Saptami', 'Ashtami', 'Navami', 'Dashami',
+  'Ekadashi', 'Dwadashi', 'Trayodashi', 'Chaturdashi', 'Purnima',
+  'Pratipada', 'Dwitiya', 'Tritiya', 'Chaturthi', 'Panchami',
+  'Shashthi', 'Saptami', 'Ashtami', 'Navami', 'Dashami',
+  'Ekadashi', 'Dwadashi', 'Trayodashi', 'Chaturdashi', 'Amavasya',
+];
+
+const YOGA_NAMES = [
+  'Vishkambha', 'Priti', 'Ayushman', 'Saubhagya', 'Shobhana', 'Atiganda',
+  'Sukarma', 'Dhriti', 'Shula', 'Ganda', 'Vriddhi', 'Dhruva', 'Vyaghata',
+  'Harshana', 'Vajra', 'Siddhi', 'Vyatipata', 'Variyana', 'Parigha',
+  'Shiva', 'Siddha', 'Sadhya', 'Shubha', 'Shukla', 'Brahma', 'Indra', 'Vaidhriti',
+];
+
+const MOVABLE_KARANAS = ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti (Bhadra)'];
+
+export function calculatePanchang(
+  date: Date = new Date(),
+  timezoneOffsetHours: number = 5.5,
+): PanchangInfo {
+  const astroTime = MakeTime(date);
+  const ayanamsa = calculateLahiriAyanamsa(astroTime);
+
+  const sunSid = normalizeDeg(SunPosition(astroTime).elon - ayanamsa);
+  const moonSid = normalizeDeg(EclipticGeoMoon(astroTime).lon - ayanamsa);
+
+  const localMs = date.getTime() + timezoneOffsetHours * 3600 * 1000;
+  const localDate = new Date(localMs);
+  const dow = localDate.getUTCDay();
+  const vara = VARA_NAMES[dow];
+
+  const diff = normalizeDeg(moonSid - sunSid);
+  const tithiIndex = Math.min(29, Math.floor(diff / 12));
+  const paksha: 'Shukla' | 'Krishna' = tithiIndex < 15 ? 'Shukla' : 'Krishna';
+
+  const nak = getNakshatraInfo(moonSid);
+
+  const yogaSum = normalizeDeg(sunSid + moonSid);
+  const yogaIdx = Math.min(26, Math.floor(yogaSum / (360 / 27)));
+
+  const halfTithi = Math.min(59, Math.floor(diff / 6));
+  let karana: string;
+  if (halfTithi === 0) karana = 'Kimstughna';
+  else if (halfTithi === 57) karana = 'Shakuni';
+  else if (halfTithi === 58) karana = 'Chatushpada';
+  else if (halfTithi === 59) karana = 'Naga';
+  else karana = MOVABLE_KARANAS[(halfTithi - 1) % 7];
+
+  return {
+    dateIso: localDate.toISOString().slice(0, 10),
+    vara: vara.name,
+    varaLord: vara.lord,
+    tithiNumber: tithiIndex + 1,
+    tithiName: TITHI_NAMES[tithiIndex],
+    paksha,
+    nakshatra: nak.nakshatra,
+    nakshatraPada: nak.pada,
+    yoga: YOGA_NAMES[yogaIdx],
+    karana,
+  };
+}
+
+// --- Ashtakoota Guna Milan (36 Points) ---
+
+const RASHI_LORDS = [
+  'Mars', 'Venus', 'Mercury', 'Moon', 'Sun', 'Mercury',
+  'Venus', 'Mars', 'Jupiter', 'Saturn', 'Saturn', 'Jupiter',
+];
+
+// 0=Brahmin(Water), 1=Kshatriya(Fire), 2=Vaishya(Earth), 3=Shudra(Air) -> higher/equal for A gives 1
+const RASHI_VARNA = [1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0];
+const VARNA_LABELS = ['Brahmin', 'Kshatriya', 'Vaishya', 'Shudra'];
+
+// Nakshatra attributes (27 entries each)
+const NAK_GANA = [
+  'Deva', 'Manushya', 'Rakshasa', 'Manushya', 'Deva', 'Manushya', 'Deva', 'Deva', 'Rakshasa',
+  'Rakshasa', 'Manushya', 'Manushya', 'Deva', 'Rakshasa', 'Deva', 'Rakshasa', 'Deva', 'Rakshasa',
+  'Rakshasa', 'Manushya', 'Manushya', 'Deva', 'Rakshasa', 'Rakshasa', 'Manushya', 'Manushya', 'Deva',
+];
+
+const NAK_NADI = [
+  'Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi', 'Adi', 'Madhya', 'Antya',
+  'Antya', 'Madhya', 'Adi', 'Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi',
+  'Adi', 'Madhya', 'Antya', 'Antya', 'Madhya', 'Adi', 'Adi', 'Madhya', 'Antya',
+];
+
+const NAK_YONI = [
+  'Horse', 'Elephant', 'Sheep', 'Serpent', 'Serpent', 'Dog', 'Cat', 'Sheep', 'Cat',
+  'Rat', 'Rat', 'Cow', 'Buffalo', 'Tiger', 'Buffalo', 'Tiger', 'Deer', 'Deer',
+  'Dog', 'Monkey', 'Mongoose', 'Monkey', 'Lion', 'Horse', 'Lion', 'Cow', 'Elephant',
+];
+
+const PLANET_FRIENDS: Record<string, Set<string>> = {
+  Sun: new Set(['Moon', 'Mars', 'Jupiter']),
+  Moon: new Set(['Sun', 'Mercury']),
+  Mars: new Set(['Sun', 'Moon', 'Jupiter']),
+  Mercury: new Set(['Sun', 'Venus']),
+  Jupiter: new Set(['Sun', 'Moon', 'Mars']),
+  Venus: new Set(['Mercury', 'Saturn']),
+  Saturn: new Set(['Mercury', 'Venus']),
+};
+
+const PLANET_ENEMIES: Record<string, Set<string>> = {
+  Sun: new Set(['Venus', 'Saturn']),
+  Moon: new Set([]),
+  Mars: new Set(['Mercury']),
+  Mercury: new Set(['Moon']),
+  Jupiter: new Set(['Mercury', 'Venus']),
+  Venus: new Set(['Sun', 'Moon']),
+  Saturn: new Set(['Sun', 'Moon', 'Mars']),
+};
+
+function checkMangalDosha(chart: NatalChart): {
+  hasDosha: boolean;
+  house: number;
+  reason: string;
+} {
+  const mars = chart.planets.find((p) => p.planet === 'Mars')!;
+  const doshaHouses = new Set([1, 2, 4, 7, 8, 12]);
+  const hasDosha = doshaHouses.has(mars.houseVedic);
+  return {
+    hasDosha,
+    house: mars.houseVedic,
+    reason: hasDosha
+      ? `Mars in House ${mars.houseVedic} (${mars.siderealSign})`
+      : `Mars in House ${mars.houseVedic} (non-dosha placement)`,
+  };
+}
+
+export function calculateAshtakootaMilan(
+  chartA: NatalChart,
+  chartB: NatalChart,
+): KundliMilanResult {
+  const moonA = chartA.planets.find((p) => p.planet === 'Moon')!;
+  const moonB = chartB.planets.find((p) => p.planet === 'Moon')!;
+
+  const rashiA = moonA.siderealSignIndex;
+  const rashiB = moonB.siderealSignIndex;
+
+  const nakSize = 360 / 27;
+  const nakA = Math.min(26, Math.floor(moonA.siderealLongitude / nakSize));
+  const nakB = Math.min(26, Math.floor(moonB.siderealLongitude / nakSize));
+
+  // 1. Varna (1 pt)
+  const varnaA = RASHI_VARNA[rashiA];
+  const varnaB = RASHI_VARNA[rashiB];
+  const varnaPts = varnaA <= varnaB ? 1 : 0;
+
+  // 2. Vashya (2 pts) - simplified element/type affinity
+  const vashyaGroup = (r: number) =>
+    [0, 1, 4, 8, 9].includes(r) ? 'Quadruped' : [2, 5, 6, 10].includes(r) ? 'Human' : r === 3 || r === 11 ? 'Water' : 'Insect';
+  const vgA = vashyaGroup(rashiA);
+  const vgB = vashyaGroup(rashiB);
+  const vashyaPts = vgA === vgB ? 2 : 1;
+
+  // 3. Tara (3 pts) - count mod 9
+  const taraAB = ((nakB - nakA + 27) % 27) % 9;
+  const taraBA = ((nakA - nakB + 27) % 27) % 9;
+  const badTaras = new Set([2, 4, 6]); // 3rd (Vipat), 5th (Pratyak), 7th (Naidhana) in 0-indexed
+  const taraPts =
+    !badTaras.has(taraAB) && !badTaras.has(taraBA)
+      ? 3
+      : !badTaras.has(taraAB) || !badTaras.has(taraBA)
+        ? 1.5
+        : 0;
+
+  // 4. Yoni (4 pts)
+  const yoniA = NAK_YONI[nakA];
+  const yoniB = NAK_YONI[nakB];
+  const swornEnemies = new Set([
+    'Cat-Rat', 'Rat-Cat', 'Snake-Mongoose', 'Mongoose-Snake',
+    'Serpent-Mongoose', 'Mongoose-Serpent', 'Dog-Deer', 'Deer-Dog',
+    'Lion-Elephant', 'Elephant-Lion', 'Cow-Tiger', 'Tiger-Cow',
+    'Horse-Buffalo', 'Buffalo-Horse',
+  ]);
+  const yoniPts =
+    yoniA === yoniB ? 4 : swornEnemies.has(`${yoniA}-${yoniB}`) ? 0 : 2;
+
+  // 5. Graha Maitri (5 pts)
+  const lordA = RASHI_LORDS[rashiA];
+  const lordB = RASHI_LORDS[rashiB];
+  let maitriPts = 3;
+  if (lordA === lordB) maitriPts = 5;
+  else {
+    const aLikesB = PLANET_FRIENDS[lordA].has(lordB);
+    const bLikesA = PLANET_FRIENDS[lordB].has(lordA);
+    const aHatesB = PLANET_ENEMIES[lordA].has(lordB);
+    const bHatesA = PLANET_ENEMIES[lordB].has(lordA);
+    if (aLikesB && bLikesA) maitriPts = 5;
+    else if ((aLikesB && !bHatesA) || (bLikesA && !aHatesB)) maitriPts = 4;
+    else if (aHatesB && bHatesA) maitriPts = 0;
+    else if (aHatesB || bHatesA) maitriPts = 1;
+  }
+
+  // 6. Gana (6 pts)
+  const ganaA = NAK_GANA[nakA];
+  const ganaB = NAK_GANA[nakB];
+  let ganaPts = 0;
+  if (ganaA === ganaB) ganaPts = 6;
+  else if (
+    (ganaA === 'Deva' && ganaB === 'Manushya') ||
+    (ganaA === 'Manushya' && ganaB === 'Deva')
+  ) {
+    ganaPts = 5;
+  } else if (ganaA === 'Manushya' || ganaB === 'Manushya') {
+    ganaPts = 1;
+  }
+
+  // 7. Bhakoot (7 pts)
+  const rashiDiff = ((rashiB - rashiA + 12) % 12) + 1;
+  const bhakootBad = new Set([2, 5, 6, 8, 9, 12]); // 2-12, 5-9, 6-8
+  const bhakootPts = bhakootBad.has(rashiDiff) ? 0 : 7;
+
+  // 8. Nadi (8 pts)
+  const nadiA = NAK_NADI[nakA];
+  const nadiB = NAK_NADI[nakB];
+  const nadiPts = nadiA !== nadiB ? 8 : 0;
+
+  const kootas: AshtakootaItem[] = [
+    { name: 'Varna', maxPoints: 1, points: varnaPts, personA: VARNA_LABELS[varnaA], personB: VARNA_LABELS[varnaB], note: 'Temperament & values' },
+    { name: 'Vashya', maxPoints: 2, points: vashyaPts, personA: vgA, personB: vgB, note: 'Mutual magnetism' },
+    { name: 'Tara', maxPoints: 3, points: taraPts, personA: NAKSHATRAS[nakA].name, personB: NAKSHATRAS[nakB].name, note: 'Destiny & timing harmony' },
+    { name: 'Yoni', maxPoints: 4, points: yoniPts, personA: yoniA, personB: yoniB, note: 'Instinctive & physical bond' },
+    { name: 'Graha Maitri', maxPoints: 5, points: maitriPts, personA: lordA, personB: lordB, note: 'Mental & Moon-lord friendship' },
+    { name: 'Gana', maxPoints: 6, points: ganaPts, personA: ganaA, personB: ganaB, note: 'Core nature alignment' },
+    { name: 'Bhakoot', maxPoints: 7, points: bhakootPts, personA: moonA.vedicSignName, personB: moonB.vedicSignName, note: 'Emotional & prosperity flow' },
+    { name: 'Nadi', maxPoints: 8, points: nadiPts, personA: nadiA, personB: nadiB, note: 'Vitality & physiological harmony' },
+  ];
+
+  const totalPoints = Number(
+    kootas.reduce((acc, k) => acc + k.points, 0).toFixed(1),
+  );
+
+  const verdict =
+    totalPoints >= 28
+      ? 'Excellent Alignment (28–36)'
+      : totalPoints >= 21
+        ? 'Good Compatibility (21–27.5)'
+        : totalPoints >= 18
+          ? 'Acceptable with Mindful Effort (18–20.5)'
+          : 'Challenging Match (< 18) — Examine D9 & Dasha';
+
+  return {
+    totalPoints,
+    maxPoints: 36,
+    verdict,
+    kootas,
+    mangalDoshaA: checkMangalDosha(chartA),
+    mangalDoshaB: checkMangalDosha(chartB),
+  };
+}
+
+// --- Gochara (Moon-Relative Transits), Sade Sati & Classical Yogas ---
+
+const GOCHARA_FAVORABLE: Record<string, Set<number>> = {
+  Sun: new Set([3, 6, 10, 11]),
+  Moon: new Set([1, 3, 6, 7, 10, 11]),
+  Mars: new Set([3, 6, 11]),
+  Mercury: new Set([2, 4, 6, 8, 10, 11]),
+  Jupiter: new Set([2, 5, 7, 9, 11]),
+  Venus: new Set([1, 2, 3, 4, 5, 8, 9, 11, 12]),
+  Saturn: new Set([3, 6, 11]),
+};
+
+export function calculateGochara(
+  chart: NatalChart,
+  targetDate: Date = new Date(),
+): {
+  sadeSatiStatus: string;
+  transits: GocharaTransit[];
+} {
+  const astroTime = MakeTime(targetDate);
+  const ayanamsa = calculateLahiriAyanamsa(astroTime);
+  const moonNatal = chart.planets.find((p) => p.planet === 'Moon')!;
+  const moonRashi = moonNatal.siderealSignIndex;
+  const ascRashi = Math.floor(chart.ascendantSidereal / 30) % 12;
+
+  const bodies: Array<{ name: string; body: Body }> = [
+    { name: 'Sun', body: Body.Sun },
+    { name: 'Moon', body: Body.Moon },
+    { name: 'Mars', body: Body.Mars },
+    { name: 'Mercury', body: Body.Mercury },
+    { name: 'Jupiter', body: Body.Jupiter },
+    { name: 'Venus', body: Body.Venus },
+    { name: 'Saturn', body: Body.Saturn },
+  ];
+
+  let saturnHouseFromMoon = 1;
+  const transits: GocharaTransit[] = bodies.map((b) => {
+    const trop =
+      b.name === 'Sun'
+        ? SunPosition(astroTime).elon
+        : b.name === 'Moon'
+          ? EclipticGeoMoon(astroTime).lon
+          : Ecliptic(GeoVector(b.body, astroTime, true)).elon;
+    const sid = normalizeDeg(trop - ayanamsa);
+    const signIdx = Math.floor(sid / 30) % 12;
+    const houseFromMoon = ((signIdx - moonRashi + 12) % 12) + 1;
+    const houseFromLagna = ((signIdx - ascRashi + 12) % 12) + 1;
+    if (b.name === 'Saturn') saturnHouseFromMoon = houseFromMoon;
+    const favorable = GOCHARA_FAVORABLE[b.name]?.has(houseFromMoon) ?? false;
+
+    return {
+      planet: b.name,
+      currentSign: `${TROPICAL_SIGNS[signIdx]} (${VEDIC_SIGN_NAMES[signIdx]})`,
+      houseFromMoon,
+      houseFromLagna,
+      favorable,
+      note: favorable
+        ? `Supportive ${houseFromMoon}th from Moon (H${houseFromLagna} from Lagna)`
+        : `${houseFromMoon}th from Moon (H${houseFromLagna} from Lagna) — mindful pacing`,
+    };
+  });
+
+  const sadeSatiStatus =
+    saturnHouseFromMoon === 12
+      ? 'Active — Rising Phase (Saturn in 12th from Moon)'
+      : saturnHouseFromMoon === 1
+        ? 'Active — Peak Phase (Saturn transiting Natal Moon)'
+        : saturnHouseFromMoon === 2
+          ? 'Active — Setting Phase (Saturn in 2nd from Moon)'
+          : 'Not Active';
+
+  return { sadeSatiStatus, transits };
+}
+
+export function detectVargottamaPlanets(chart: NatalChart): string[] {
+  const d9 = calculateDivisionalChart(chart, 'D9');
+  return chart.planets
+    .filter((p) => {
+      const d9p = d9.placements.find((x) => x.planet === p.planet);
+      return d9p && d9p.signIndex === p.siderealSignIndex;
+    })
+    .map((p) => p.planet);
+}
+
+export function detectVedicYogas(chart: NatalChart): VedicYoga[] {
+  const yogas: VedicYoga[] = [];
+  const getP = (name: string) => chart.planets.find((p) => p.planet === name)!;
+
+  const sun = getP('Sun');
+  const moon = getP('Moon');
+  const merc = getP('Mercury');
+  const venus = getP('Venus');
+  const mars = getP('Mars');
+  const jup = getP('Jupiter');
+  const sat = getP('Saturn');
+
+  const kendras = new Set([1, 4, 7, 10]);
+
+  // 1. Gajakesari Yoga: Jupiter in Kendra from Moon
+  const jupFromMoon = ((jup.siderealSignIndex - moon.siderealSignIndex + 12) % 12) + 1;
+  if (kendras.has(jupFromMoon)) {
+    yogas.push({
+      name: 'Gajakesari Yoga',
+      planets: ['Jupiter', 'Moon'],
+      effect: 'Wisdom, emotional resilience, and respected leadership.',
+    });
+  }
+
+  // 2. Budhaditya Yoga: Sun & Mercury in same sign
+  if (sun.siderealSignIndex === merc.siderealSignIndex) {
+    yogas.push({
+      name: 'Budhaditya Yoga',
+      planets: ['Sun', 'Mercury'],
+      effect: merc.combust
+        ? 'Sharp intellect & analytical authority (note Mercury combustion nuance).'
+        : 'High analytical acuity, articulate communication, and strategic skill.',
+    });
+  }
+
+  // 3. Chandra-Mangala Yoga: Moon & Mars in 1/1 or 1/7 axis
+  const marsFromMoon = ((mars.siderealSignIndex - moon.siderealSignIndex + 12) % 12) + 1;
+  if (marsFromMoon === 1 || marsFromMoon === 7) {
+    yogas.push({
+      name: 'Chandra-Mangala Yoga',
+      planets: ['Moon', 'Mars'],
+      effect: 'Self-made drive, entrepreneurial energy, and decisive courage.',
+    });
+  }
+
+  // 4. Pancha Mahapurusha Yogas
+  const mahapurushaCandidates: Array<{ p: typeof mars; yoga: string; trait: string }> = [
+    { p: mars, yoga: 'Ruchaka Mahapurusha Yoga', trait: 'Courage, command, and executive vigor.' },
+    { p: merc, yoga: 'Bhadra Mahapurusha Yoga', trait: 'Wit, scholarship, and commercial fluency.' },
+    { p: jup, yoga: 'Hamsa Mahapurusha Yoga', trait: 'Ethical clarity, mentorship, and good fortune.' },
+    { p: venus, yoga: 'Malavya Mahapurusha Yoga', trait: 'Refinement, artistic grace, and relational harmony.' },
+    { p: sat, yoga: 'Sasha Mahapurusha Yoga', trait: 'Endurance, structural authority, and long-term mastery.' },
+  ];
+  for (const c of mahapurushaCandidates) {
+    if (
+      kendras.has(c.p.houseVedic) &&
+      (c.p.dignity === 'Own Sign' || c.p.dignity === 'Exalted')
+    ) {
+      yogas.push({
+        name: c.yoga,
+        planets: [c.p.planet],
+        effect: c.trait,
+      });
+    }
+  }
+
+  // 5. Vargottama Planets
+  const vargottama = detectVargottamaPlanets(chart);
+  if (vargottama.length > 0) {
+    yogas.push({
+      name: 'Vargottama Strength',
+      planets: vargottama,
+      effect: `${vargottama.join(', ')} occupy the same sign in D1 & D9, amplifying stability and results.`,
+    });
+  }
+
+  return yogas;
+}
+
+const TARA_BALA_TABLE: Array<{
+  name: string;
+  quality: ForecastContext['taraBala']['quality'];
+}> = [
+  { name: 'Janma (Birth Star — Self-Focus)', quality: 'Mixed' },
+  { name: 'Sampat (Wealth & Momentum)', quality: 'Auspicious' },
+  { name: 'Vipat (Caution & Patience)', quality: 'Caution' },
+  { name: 'Kshema (Ease & Wellbeing)', quality: 'Auspicious' },
+  { name: 'Pratyak (Resistance — Stay Steady)', quality: 'Caution' },
+  { name: 'Sadhana (Achievement & Breakthrough)', quality: 'Auspicious' },
+  { name: 'Naidhana (Karmic Test — Avoid Risk)', quality: 'Caution' },
+  { name: 'Mitra (Allies & Flow)', quality: 'Auspicious' },
+  { name: 'Parama Mitra (Peak Support)', quality: 'Auspicious' },
+];
+
+export function buildForecastContext(
+  chart: NatalChart,
+  horizon: 'daily' | 'monthly',
+  targetDate: Date = new Date(),
+): ForecastContext {
+  const astroTime = MakeTime(targetDate);
+  const ayanamsa = calculateLahiriAyanamsa(astroTime);
+  const moonSidNow = normalizeDeg(EclipticGeoMoon(astroTime).lon - ayanamsa);
+  const moonSignIdxNow = Math.floor(moonSidNow / 30) % 12;
+
+  const natalMoon = chart.planets.find((p) => p.planet === 'Moon')!;
+  const ascSidIdx = Math.floor(chart.ascendantSidereal / 30) % 12;
+
+  const nakSize = 360 / 27;
+  const natalNakIdx = Math.min(26, Math.floor(natalMoon.siderealLongitude / nakSize));
+  const todayNakIdx = Math.min(26, Math.floor(moonSidNow / nakSize));
+  const taraOffset = (todayNakIdx - natalNakIdx + 27) % 27;
+  const taraNum = (taraOffset % 9) + 1;
+  const taraInfo = TARA_BALA_TABLE[taraNum - 1];
+
+  const panchang = calculatePanchang(targetDate, chart.input.timezoneOffsetHours);
+  const dasha = calculateVimshottariDasha(chart, targetDate);
+
+  const startDate = targetDate.toISOString().slice(0, 10);
+  const endDate =
+    horizon === 'daily'
+      ? startDate
+      : new Date(targetDate.getTime() + 30 * 24 * 3600 * 1000)
+          .toISOString()
+          .slice(0, 10);
+
+  const upcomingPeaks = calculateUpcomingTransits(
+    chart.planets,
+    targetDate,
+    horizon === 'daily' ? 3 : 30,
+  );
+
+  const activeSubPeriods = dasha.currentPratyantardashas.filter(
+    (pd) => pd.endDate >= startDate && pd.startDate <= endDate,
+  );
+
+  return {
+    horizon,
+    startDate,
+    endDate,
+    panchang,
+    taraBala: {
+      number: taraNum,
+      name: taraInfo.name,
+      quality: taraInfo.quality,
+    },
+    moonTransitSign: `${TROPICAL_SIGNS[moonSignIdxNow]} (${VEDIC_SIGN_NAMES[moonSignIdxNow]})`,
+    moonHouseFromAsc: ((moonSignIdxNow - ascSidIdx + 12) % 12) + 1,
+    moonHouseFromMoon: ((moonSignIdxNow - natalMoon.siderealSignIndex + 12) % 12) + 1,
+    activeDashaLine: `${dasha.currentMahadasha.lord} MD / ${dasha.currentAntardasha.lord} AD / ${dasha.currentPratyantardasha.lord} PD`,
+    upcomingPeaks,
+    activeSubPeriods,
+  };
+}
+
+// --- Parashari Bhinnashtakavarga & Sarvashtakavarga (337 Bindus) ---
+
+const ASHTAKAVARGA_RULES: Record<string, Record<string, number[]>> = {
+  Sun: {
+    Sun: [1, 2, 4, 7, 8, 9, 10, 11],
+    Moon: [3, 6, 10, 11],
+    Mars: [1, 2, 4, 7, 8, 9, 10, 11],
+    Mercury: [3, 5, 6, 9, 10, 11, 12],
+    Jupiter: [5, 6, 9, 11],
+    Venus: [6, 7, 12],
+    Saturn: [1, 2, 4, 7, 8, 9, 10, 11],
+    Ascendant: [3, 4, 6, 10, 11, 12],
+  },
+  Moon: {
+    Sun: [3, 6, 7, 8, 10, 11],
+    Moon: [1, 3, 6, 7, 10, 11],
+    Mars: [2, 3, 5, 6, 9, 10, 11],
+    Mercury: [1, 3, 4, 5, 7, 8, 10, 11],
+    Jupiter: [1, 4, 7, 8, 10, 11, 12],
+    Venus: [3, 4, 5, 7, 9, 10, 11],
+    Saturn: [3, 5, 6, 11],
+    Ascendant: [3, 6, 10, 11],
+  },
+  Mars: {
+    Sun: [3, 5, 6, 10, 11],
+    Moon: [3, 6, 11],
+    Mars: [1, 2, 4, 7, 8, 10, 11],
+    Mercury: [3, 5, 6, 11],
+    Jupiter: [6, 10, 11, 12],
+    Venus: [6, 8, 11, 12],
+    Saturn: [1, 4, 7, 8, 9, 10, 11],
+    Ascendant: [1, 3, 6, 10, 11],
+  },
+  Mercury: {
+    Sun: [5, 6, 9, 11, 12],
+    Moon: [2, 4, 6, 8, 10, 11],
+    Mars: [1, 2, 4, 7, 8, 9, 10, 11],
+    Mercury: [1, 3, 5, 6, 9, 10, 11, 12],
+    Jupiter: [6, 8, 11, 12],
+    Venus: [1, 2, 3, 4, 5, 8, 9, 11],
+    Saturn: [1, 2, 4, 7, 8, 9, 10, 11],
+    Ascendant: [1, 2, 4, 6, 8, 10, 11],
+  },
+  Jupiter: {
+    Sun: [1, 2, 3, 4, 7, 8, 9, 10, 11],
+    Moon: [2, 5, 7, 9, 11],
+    Mars: [1, 2, 4, 7, 8, 10, 11],
+    Mercury: [1, 2, 4, 5, 6, 9, 10, 11],
+    Jupiter: [1, 2, 3, 4, 7, 8, 10, 11],
+    Venus: [2, 5, 6, 9, 10, 11],
+    Saturn: [3, 5, 6, 12],
+    Ascendant: [1, 2, 4, 5, 6, 7, 9, 10, 11],
+  },
+  Venus: {
+    Sun: [8, 11, 12],
+    Moon: [1, 2, 3, 4, 5, 8, 9, 11, 12],
+    Mars: [3, 5, 6, 9, 11, 12],
+    Mercury: [3, 5, 6, 9, 11],
+    Jupiter: [5, 8, 9, 10, 11],
+    Venus: [1, 2, 3, 4, 5, 8, 9, 10, 11],
+    Saturn: [3, 4, 5, 8, 9, 10, 11],
+    Ascendant: [1, 2, 3, 4, 5, 8, 9, 11],
+  },
+  Saturn: {
+    Sun: [1, 2, 4, 7, 8, 10, 11],
+    Moon: [3, 6, 11],
+    Mars: [3, 5, 6, 10, 11, 12],
+    Mercury: [6, 8, 9, 10, 11, 12],
+    Jupiter: [5, 6, 11, 12],
+    Venus: [6, 11, 12],
+    Saturn: [3, 5, 6, 11],
+    Ascendant: [1, 3, 4, 6, 10, 11],
+  },
+};
+
+export function calculateAshtakavarga(chart: NatalChart): AshtakavargaTable {
+  const refSignIndex: Record<string, number> = {
+    Ascendant: Math.floor(chart.ascendantSidereal / 30) % 12,
+  };
+  for (const p of chart.planets) {
+    if (ASHTAKAVARGA_RULES[p.planet]) {
+      refSignIndex[p.planet] = p.siderealSignIndex;
+    }
+  }
+
+  const planets: Record<string, number[]> = {};
+  const sarva = new Array<number>(12).fill(0);
+
+  for (const [targetPlanet, refs] of Object.entries(ASHTAKAVARGA_RULES)) {
+    const row = new Array<number>(12).fill(0);
+    for (const [refName, offsets] of Object.entries(refs)) {
+      const baseSign = refSignIndex[refName];
+      for (const offset of offsets) {
+        const signIdx = (baseSign + offset - 1) % 12;
+        row[signIdx] += 1;
+      }
+    }
+    planets[targetPlanet] = row;
+    for (let s = 0; s < 12; s++) sarva[s] += row[s];
+  }
+
+  return {
+    signs: [...TROPICAL_SIGNS],
+    planets,
+    sarvashtakavarga: sarva,
+  };
+}
+
+// --- Tajika Varshaphal (Annual Solar Return, Muntha & Mudda Dasha) ---
+
+const MUDDA_DAYS: Array<{ lord: string; days: number }> = [
+  { lord: 'Ketu', days: 21.306 },
+  { lord: 'Venus', days: 60.875 },
+  { lord: 'Sun', days: 18.263 },
+  { lord: 'Moon', days: 30.438 },
+  { lord: 'Mars', days: 21.306 },
+  { lord: 'Rahu', days: 54.788 },
+  { lord: 'Jupiter', days: 48.7 },
+  { lord: 'Saturn', days: 57.831 },
+  { lord: 'Mercury', days: 51.744 },
+];
+
+/**
+ * Finds the exact Tajika Solar Return instant for `targetYear` (when sidereal Sun returns
+ * to its exact natal sidereal degree) and builds the Varshaphal chart, Muntha & Mudda Dasha.
+ */
+export function calculateVarshaphal(
+  chart: NatalChart,
+  targetYear: number = new Date().getUTCFullYear(),
+): VarshaphalResult {
+  const birthYear = Number(chart.input.date.slice(0, 4));
+  const completedYears = Math.max(0, targetYear - birthYear);
+
+  const birthTime = MakeTime(new Date(chart.utcIso));
+  const natalSunSid = normalizeDeg(
+    SunPosition(birthTime).elon - calculateLahiriAyanamsa(birthTime),
+  );
+  const approxUtcMs =
+    new Date(chart.utcIso).getTime() + completedYears * 365.24219 * 24 * 3600 * 1000;
+
+  // Secant / Newton refinement to find exact Sun sidereal return within < 10 seconds
+  let tMs = approxUtcMs;
+  for (let i = 0; i < 8; i++) {
+    const t = MakeTime(new Date(tMs));
+    const ayan = calculateLahiriAyanamsa(t);
+    const sunSid = normalizeDeg(SunPosition(t).elon - ayan);
+    let diff = natalSunSid - sunSid;
+    if (diff > 180) diff -= 360;
+    if (diff < -180) diff += 360;
+    if (Math.abs(diff) < 0.0001) break;
+    // Sun moves ~0.9856°/day
+    tMs += (diff / 0.985647) * 24 * 3600 * 1000;
+  }
+
+  const returnTime = MakeTime(new Date(tMs));
+  const ayan = calculateLahiriAyanamsa(returnTime);
+  const { ascendant } = calculateAscendantAndMC(
+    returnTime,
+    chart.input.latitude,
+    chart.input.longitude,
+  );
+  const varshaAscSid = normalizeDeg(ascendant - ayan);
+  const varshaAscIdx = Math.floor(varshaAscSid / 30) % 12;
+
+  const natalAscIdx = Math.floor(chart.ascendantSidereal / 30) % 12;
+  const munthaIdx = (natalAscIdx + completedYears) % 12;
+  const munthaHouse = ((munthaIdx - varshaAscIdx + 12) % 12) + 1;
+
+  const bodies: Array<{ name: string; symbol: string; body: Body | null }> = [
+    { name: 'Sun', symbol: '☉', body: Body.Sun },
+    { name: 'Moon', symbol: '☽', body: Body.Moon },
+    { name: 'Mercury', symbol: '☿', body: Body.Mercury },
+    { name: 'Venus', symbol: '♀', body: Body.Venus },
+    { name: 'Mars', symbol: '♂', body: Body.Mars },
+    { name: 'Jupiter', symbol: '♃', body: Body.Jupiter },
+    { name: 'Saturn', symbol: '♄', body: Body.Saturn },
+    { name: 'Rahu / North Node', symbol: '☊', body: null },
+    { name: 'Ketu / South Node', symbol: '☋', body: null },
+  ];
+
+  const T = returnTime.tt / 36525;
+  const meanNodeTrop = normalizeDeg(
+    125.0445479 - 1934.1362891 * T + 0.0020754 * T * T,
+  );
+
+  let moonSidVarsha = 0;
+  const placements: DivisionalPlacement[] = bodies.map((b) => {
+    const trop =
+      b.name === 'Sun'
+        ? SunPosition(returnTime).elon
+        : b.name === 'Moon'
+          ? EclipticGeoMoon(returnTime).lon
+          : b.name === 'Rahu / North Node'
+            ? meanNodeTrop
+            : b.name === 'Ketu / South Node'
+              ? normalizeDeg(meanNodeTrop + 180)
+              : Ecliptic(GeoVector(b.body!, returnTime, true)).elon;
+    const sid = normalizeDeg(trop - ayan);
+    if (b.name === 'Moon') moonSidVarsha = sid;
+    const signIndex = Math.floor(sid / 30) % 12;
+    return {
+      planet: b.name,
+      symbol: b.symbol,
+      signIndex,
+      signName: TROPICAL_SIGNS[signIndex],
+      vedicSignName: VEDIC_SIGN_NAMES[signIndex],
+      house: ((signIndex - varshaAscIdx + 12) % 12) + 1,
+      retrograde: b.name.includes('Node'),
+    };
+  });
+
+  // Mudda Dasha starting from Varsha Moon Nakshatra Lord
+  const nakSize = 360 / 27;
+  const nakIdx = Math.min(26, Math.floor(moonSidVarsha / nakSize));
+  const startLord = NAKSHATRAS[nakIdx].lord;
+  const startSeq = MUDDA_DAYS.findIndex((d) => d.lord === startLord);
+  const nowMs = Date.now();
+
+  let cursor = tMs;
+  const muddaDashas: DashaPeriod[] = [];
+  for (let i = 0; i < 9; i++) {
+    const item = MUDDA_DAYS[(startSeq + i) % 9];
+    const end = cursor + item.days * 24 * 3600 * 1000;
+    muddaDashas.push({
+      lord: item.lord,
+      startDate: toYmd(cursor),
+      endDate: toYmd(end),
+      years: Number((item.days / 365.25).toFixed(2)),
+      isCurrent: nowMs >= cursor && nowMs < end,
+    });
+    cursor = end;
+  }
+
+  const localReturnIso = new Date(
+    tMs + chart.input.timezoneOffsetHours * 3600 * 1000,
+  )
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+
+  return {
+    year: targetYear,
+    completedYears,
+    solarReturnLocalIso: localReturnIso,
+    varshaLagnaSign: TROPICAL_SIGNS[varshaAscIdx],
+    varshaLagnaVedic: VEDIC_SIGN_NAMES[varshaAscIdx],
+    munthaSign: TROPICAL_SIGNS[munthaIdx],
+    munthaVedic: VEDIC_SIGN_NAMES[munthaIdx],
+    munthaHouse,
+    chart: {
+      division: 'SR',
+      label: `Varshaphal (${targetYear} Solar Return)`,
+      ascendantSignIndex: varshaAscIdx,
+      ascendantSignName: TROPICAL_SIGNS[varshaAscIdx],
+      ascendantVedicName: VEDIC_SIGN_NAMES[varshaAscIdx],
+      placements,
+    },
+    muddaDashas,
+  };
+}

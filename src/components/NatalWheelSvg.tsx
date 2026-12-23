@@ -1,0 +1,304 @@
+import { useMemo, useState } from 'react';
+import type { AstrologyTradition, NatalChart, PlanetPosition } from '../../shared/types';
+import { formatDegree, TROPICAL_SIGNS } from '../../shared/astrologyEngine';
+
+const SIGN_GLYPHS = ['♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓'];
+
+interface Props {
+  chart: NatalChart;
+  tradition: AstrologyTradition;
+  selectedPlanet?: string | null;
+  onSelectPlanet?: (planet: PlanetPosition | null) => void;
+}
+
+function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = (angleDeg * Math.PI) / 180;
+  return {
+    x: cx + r * Math.cos(rad),
+    y: cy + r * Math.sin(rad),
+  };
+}
+
+export function NatalWheelSvg({
+  chart,
+  tradition,
+  selectedPlanet,
+  onSelectPlanet,
+}: Props) {
+  const [hoveredPlanet, setHoveredPlanet] = useState<string | null>(null);
+  const cx = 240;
+  const cy = 240;
+  const rOuter = 222;
+  const rSignInner = 186;
+  const rHouseInner = 104;
+
+  const ascLon =
+    tradition === 'western' ? chart.ascendantTropical : chart.ascendantSidereal;
+
+  // Map ecliptic longitude to SVG angle so Ascendant sits at 180 deg (left / eastern horizon)
+  const lonToSvgAngle = (lon: number) => 180 - (lon - ascLon);
+
+  const planetNodes = useMemo(() => {
+    const sorted = [...chart.planets]
+      .map((p) => {
+        const lon =
+          tradition === 'western' ? p.tropicalLongitude : p.siderealLongitude;
+        return { planet: p, lon, angle: lonToSvgAngle(lon) };
+      })
+      .sort((a, b) => a.lon - b.lon);
+
+    // Simple radial staggering when two planets sit within 12 degrees
+    const tiers: number[] = sorted.map(() => 0);
+    for (let i = 1; i < sorted.length; i++) {
+      if (Math.abs(sorted[i].lon - sorted[i - 1].lon) < 12) {
+        tiers[i] = (tiers[i - 1] + 1) % 3;
+      }
+    }
+
+    return sorted.map((item, idx) => {
+      const r = 156 - tiers[idx] * 21;
+      const pos = polarToCartesian(cx, cy, r, item.angle);
+      const tickStart = polarToCartesian(cx, cy, rSignInner, item.angle);
+      const tickEnd = polarToCartesian(cx, cy, rSignInner - 7, item.angle);
+      return { ...item, pos, tickStart, tickEnd };
+    });
+  }, [chart, tradition, ascLon]);
+
+  const activeName = hoveredPlanet ?? selectedPlanet;
+  const activeNode = planetNodes.find((n) => n.planet.planet === activeName) ?? null;
+
+  return (
+    <div className="relative flex flex-col items-center">
+      <svg
+        viewBox="0 0 480 480"
+        className="w-full max-w-[440px] select-none"
+        role="img"
+        aria-label={`${tradition === 'western' ? 'Western Tropical' : 'Vedic Sidereal'} Natal Chart Wheel for ${chart.input.name}`}
+      >
+        <defs>
+          <radialGradient id="wheelGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="rgba(212,175,55,0.12)" />
+            <stop offset="70%" stopColor="rgba(22,30,56,0.3)" />
+            <stop offset="100%" stopColor="rgba(7,10,18,0.85)" />
+          </radialGradient>
+        </defs>
+
+        {/* Base cosmic disc */}
+        <circle cx={cx} cy={cy} r={rOuter} fill="url(#wheelGlow)" stroke="rgba(212,175,55,0.35)" strokeWidth="1.5" />
+        <circle cx={cx} cy={cy} r={rSignInner} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
+        <circle cx={cx} cy={cy} r={rHouseInner} fill="rgba(7,10,18,0.65)" stroke="rgba(212,175,55,0.22)" strokeWidth="1" />
+
+        {/* 12 Zodiac Sign Sectors */}
+        {TROPICAL_SIGNS.map((signName, idx) => {
+          const startAngle = lonToSvgAngle(idx * 30);
+          const midAngle = lonToSvgAngle(idx * 30 + 15);
+          const p1 = polarToCartesian(cx, cy, rSignInner, startAngle);
+          const p2 = polarToCartesian(cx, cy, rOuter, startAngle);
+          const labelPos = polarToCartesian(cx, cy, (rOuter + rSignInner) / 2, midAngle);
+
+          // Whole-sign house cusp line
+          const cuspInner = polarToCartesian(cx, cy, rHouseInner, startAngle);
+          const cuspOuter = polarToCartesian(cx, cy, rSignInner, startAngle);
+
+          return (
+            <g key={signName}>
+              <line
+                x1={p1.x}
+                y1={p1.y}
+                x2={p2.x}
+                y2={p2.y}
+                stroke="rgba(212,175,55,0.28)"
+                strokeWidth="1"
+              />
+              <line
+                x1={cuspInner.x}
+                y1={cuspInner.y}
+                x2={cuspOuter.x}
+                y2={cuspOuter.y}
+                stroke="rgba(255,255,255,0.08)"
+                strokeWidth="1"
+                strokeDasharray="3 4"
+              />
+              <text
+                x={labelPos.x}
+                y={labelPos.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill="#E5C158"
+                fontSize="15"
+                opacity="0.9"
+              >
+                {SIGN_GLYPHS[idx]}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Aspect Chords */}
+        {chart.aspects.slice(0, 14).map((asp, idx) => {
+          const n1 = planetNodes.find((n) => n.planet.planet === asp.planetA);
+          const n2 = planetNodes.find((n) => n.planet.planet === asp.planetB);
+          if (!n1 || !n2) return null;
+          const p1 = polarToCartesian(cx, cy, rHouseInner - 4, n1.angle);
+          const p2 = polarToCartesian(cx, cy, rHouseInner - 4, n2.angle);
+
+          const isHighlighted =
+            activeName === asp.planetA || activeName === asp.planetB;
+          const color =
+            asp.harmony === 'harmonious'
+              ? '#5EEAD4'
+              : asp.harmony === 'challenging'
+                ? '#FB7185'
+                : '#E5C158';
+
+          return (
+            <line
+              key={`${asp.planetA}-${asp.planetB}-${idx}`}
+              x1={p1.x}
+              y1={p1.y}
+              x2={p2.x}
+              y2={p2.y}
+              stroke={color}
+              strokeWidth={isHighlighted ? 1.8 : 0.9}
+              opacity={activeName ? (isHighlighted ? 0.9 : 0.12) : 0.35}
+            />
+          );
+        })}
+
+        {/* Ascendant / Descendant Horizon Line */}
+        <line
+          x1={cx - rOuter}
+          y1={cy}
+          x2={cx + rOuter}
+          y2={cy}
+          stroke="rgba(229,193,88,0.45)"
+          strokeWidth="1.2"
+          strokeDasharray="5 4"
+        />
+        <text x={cx - rOuter + 14} y={cy - 8} fill="#E5C158" fontSize="10" fontWeight="600">
+          ASC
+        </text>
+        <text x={cx + rOuter - 32} y={cy - 8} fill="#94A3B8" fontSize="10" fontWeight="600">
+          DSC
+        </text>
+
+        {/* Midheaven marker (Western) */}
+        {(() => {
+          const mcAngle = lonToSvgAngle(
+            tradition === 'western'
+              ? chart.midheavenTropical
+              : (chart.midheavenTropical - chart.ayanamsa + 360) % 360,
+          );
+          const mcOuter = polarToCartesian(cx, cy, rOuter, mcAngle);
+          const mcInner = polarToCartesian(cx, cy, rHouseInner, mcAngle);
+          return (
+            <line
+              x1={mcInner.x}
+              y1={mcInner.y}
+              x2={mcOuter.x}
+              y2={mcOuter.y}
+              stroke="rgba(165,196,255,0.4)"
+              strokeWidth="1.2"
+              strokeDasharray="4 4"
+            />
+          );
+        })()}
+
+        {/* Center Reticle */}
+        <circle cx={cx} cy={cy} r="28" fill="rgba(13,19,38,0.9)" stroke="rgba(212,175,55,0.3)" />
+        <text
+          x={cx}
+          y={cy - 3}
+          textAnchor="middle"
+          fill="#E5C158"
+          fontSize="10"
+          fontWeight="600"
+          letterSpacing="1.5"
+        >
+          {tradition === 'western' ? 'TROPICAL' : 'SIDEREAL'}
+        </text>
+        <text x={cx} y={cy + 11} textAnchor="middle" fill="#9CA3AF" fontSize="8">
+          {tradition === 'western' ? 'WHOLE SIGN' : 'LAHIRI'}
+        </text>
+
+        {/* Planet Glyphs */}
+        {planetNodes.map(({ planet, pos, tickStart, tickEnd }) => {
+          const isSelected = activeName === planet.planet;
+          return (
+            <g
+              key={planet.planet}
+              className="cursor-pointer"
+              onMouseEnter={() => setHoveredPlanet(planet.planet)}
+              onMouseLeave={() => setHoveredPlanet(null)}
+              onClick={() =>
+                onSelectPlanet?.(
+                  selectedPlanet === planet.planet ? null : planet,
+                )
+              }
+            >
+              <line
+                x1={tickStart.x}
+                y1={tickStart.y}
+                x2={tickEnd.x}
+                y2={tickEnd.y}
+                stroke={isSelected ? '#E5C158' : 'rgba(244,241,234,0.45)'}
+                strokeWidth={isSelected ? 2 : 1}
+              />
+              <circle
+                cx={pos.x}
+                cy={pos.y}
+                r={isSelected ? 13 : 11}
+                fill={isSelected ? 'rgba(212,175,55,0.28)' : 'rgba(11,16,30,0.92)'}
+                stroke={isSelected ? '#E5C158' : 'rgba(255,255,255,0.22)'}
+                strokeWidth={isSelected ? 1.5 : 1}
+              />
+              <text
+                x={pos.x}
+                y={pos.y}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fill={isSelected ? '#FDE68A' : '#F4F1EA'}
+                fontSize="12"
+              >
+                {planet.symbol}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Active Planet Inspection Readout */}
+      <div className="mt-2 min-h-[2.5rem] text-center text-xs text-[#C7BFA8]">
+        {activeNode ? (
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#0F1629]/90 px-3.5 py-1.5">
+            <span className="font-semibold text-[#E5C158]">
+              {activeNode.planet.symbol} {activeNode.planet.planet}
+            </span>
+            <span>
+              {tradition === 'western'
+                ? `${activeNode.planet.tropicalSign} ${formatDegree(activeNode.planet.tropicalDegree)}`
+                : `${activeNode.planet.siderealSign} (${activeNode.planet.vedicSignName}) ${formatDegree(activeNode.planet.siderealDegree)}`}
+            </span>
+            <span className="text-[#94A3B8]">
+              House {tradition === 'western' ? activeNode.planet.houseWestern : activeNode.planet.houseVedic}
+            </span>
+            {tradition === 'vedic' && (
+              <span className="text-[#A5C4FF]">
+                {activeNode.planet.nakshatra} P{activeNode.planet.nakshatraPada}
+              </span>
+            )}
+            {activeNode.planet.retrograde && (
+              <span className="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-300">
+                Rx
+              </span>
+            )}
+          </div>
+        ) : (
+          <span className="text-[#8E96AA]">
+            Hover or click any planetary glyph on the wheel to inspect degrees &amp; aspects
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
