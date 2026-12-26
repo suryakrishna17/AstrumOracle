@@ -85,24 +85,33 @@ export function KundliChartSvg({
         role="img"
         aria-label={`North Indian ${chart.label}`}
       >
+        <defs>
+          <linearGradient id="kundliIridStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#67E8F9" />
+            <stop offset="50%" stopColor="#C084FC" />
+            <stop offset="100%" stopColor="#F472B6" />
+          </linearGradient>
+        </defs>
         <rect
           x="10"
           y="10"
           width="380"
           height="380"
           rx="6"
-          fill="rgba(9, 14, 27, 0.9)"
-          stroke="rgba(212, 175, 55, 0.45)"
+          fill="rgba(4, 5, 10, 0.96)"
+          stroke="url(#kundliIridStroke)"
+          strokeOpacity="0.7"
           strokeWidth="1.5"
         />
         {/* Diagonals */}
-        <line x1="10" y1="10" x2="390" y2="390" stroke="rgba(212,175,55,0.35)" strokeWidth="1.2" />
-        <line x1="390" y1="10" x2="10" y2="390" stroke="rgba(212,175,55,0.35)" strokeWidth="1.2" />
+        <line x1="10" y1="10" x2="390" y2="390" stroke="rgba(255,255,255,0.28)" strokeWidth="1.1" />
+        <line x1="390" y1="10" x2="10" y2="390" stroke="rgba(255,255,255,0.28)" strokeWidth="1.1" />
         {/* Inner Diamond */}
         <polygon
           points="200,10 390,200 200,390 10,200"
           fill="none"
-          stroke="rgba(212,175,55,0.45)"
+          stroke="url(#kundliIridStroke)"
+          strokeOpacity="0.58"
           strokeWidth="1.4"
         />
 
@@ -119,7 +128,7 @@ export function KundliChartSvg({
                 x={h.x}
                 y={h.signY}
                 textAnchor="middle"
-                fill="rgba(229,193,88,0.65)"
+                fill={h.house === 1 ? '#67E8F9' : 'rgba(192,132,252,0.85)'}
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -133,7 +142,7 @@ export function KundliChartSvg({
                   y={h.y + (rIdx - (rows.length - 1) / 2) * 14}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill="#F4F1EA"
+                  fill="#FFFFFF"
                   fontSize="12"
                   fontWeight="600"
                   fontFamily="JetBrains Mono, monospace"
@@ -157,14 +166,22 @@ export function KundliChartSvg({
       role="img"
       aria-label={`South Indian ${chart.label}`}
     >
+      <defs>
+        <linearGradient id="kundliSouthIrid" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#67E8F9" />
+          <stop offset="50%" stopColor="#C084FC" />
+          <stop offset="100%" stopColor="#F472B6" />
+        </linearGradient>
+      </defs>
       <rect
         x="10"
         y="10"
         width="380"
         height="380"
         rx="6"
-        fill="rgba(9, 14, 27, 0.9)"
-        stroke="rgba(212, 175, 55, 0.45)"
+        fill="rgba(4, 5, 10, 0.96)"
+        stroke="url(#kundliSouthIrid)"
+        strokeOpacity="0.7"
         strokeWidth="1.5"
       />
 
@@ -174,18 +191,18 @@ export function KundliChartSvg({
         y={10 + cell}
         width={cell * 2}
         height={cell * 2}
-        fill="rgba(16, 23, 44, 0.7)"
-        stroke="rgba(212,175,55,0.35)"
-        strokeWidth="1.2"
+        fill="rgba(8, 10, 18, 0.86)"
+        stroke="rgba(255,255,255,0.22)"
+        strokeWidth="1.1"
       />
       <text
         x="200"
         y="188"
         textAnchor="middle"
-        fill="#E5C158"
-        fontSize="15"
-        fontWeight="600"
-        fontFamily="Cormorant Garamond, serif"
+        fill="#FFFFFF"
+        fontSize="14"
+        fontWeight="700"
+        fontFamily="Orbitron, sans-serif"
       >
         {chart.division} KUNDLI
       </text>
@@ -193,7 +210,7 @@ export function KundliChartSvg({
         x="200"
         y="210"
         textAnchor="middle"
-        fill="#A8B0C2"
+        fill="#67E8F9"
         fontSize="11"
       >
         {chart.ascendantVedicName} Lagna
@@ -216,9 +233,9 @@ export function KundliChartSvg({
               y={y}
               width={cell}
               height={cell}
-              fill={isAsc ? 'rgba(212,175,55,0.08)' : 'none'}
-              stroke="rgba(212,175,55,0.35)"
-              strokeWidth="1.1"
+              fill={isAsc ? 'rgba(34,211,238,0.1)' : 'none'}
+              stroke="rgba(255,255,255,0.22)"
+              strokeWidth="1"
             />
             {isAsc && (
               <line
@@ -226,15 +243,15 @@ export function KundliChartSvg({
                 y1={y + 22}
                 x2={x + 22}
                 y2={y}
-                stroke="#E5C158"
-                strokeWidth="1.4"
+                stroke="#67E8F9"
+                strokeWidth="1.5"
               />
             )}
             <text
               x={x + cell - 6}
               y={y + 15}
               textAnchor="end"
-              fill={isAsc ? '#E5C158' : 'rgba(168,176,194,0.65)'}
+              fill={isAsc ? '#67E8F9' : 'rgba(192,132,252,0.72)'}
               fontSize="10"
               fontFamily="JetBrains Mono, monospace"
             >
@@ -247,7 +264,7 @@ export function KundliChartSvg({
                 x={x + cell / 2}
                 y={y + 52 + (rIdx - (rows.length - 1) / 2) * 15}
                 textAnchor="middle"
-                fill="#F4F1EA"
+                fill="#FFFFFF"
                 fontSize="12"
                 fontWeight="600"
                 fontFamily="JetBrains Mono, monospace"

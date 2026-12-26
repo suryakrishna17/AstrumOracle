@@ -1,28 +1,29 @@
 import type { DrawnTarotCard, ZodiacElement } from '../../shared/types';
+import { AstroidEmblem } from './IridescentCta';
 
 const ELEMENT_PALETTES: Record<
   ZodiacElement,
   { accent: string; glow: string; badge: string }
 > = {
   Fire: {
-    accent: '#E5A93C',
-    glow: 'rgba(229, 169, 60, 0.22)',
-    badge: 'text-amber-300 border-amber-400/30 bg-amber-400/10',
+    accent: '#F59E0B',
+    glow: 'rgba(245, 158, 11, 0.24)',
+    badge: 'text-amber-300 border-amber-400/35 bg-amber-400/10',
   },
   Water: {
-    accent: '#60A5FA',
-    glow: 'rgba(96, 165, 250, 0.22)',
-    badge: 'text-sky-300 border-sky-400/30 bg-sky-400/10',
+    accent: '#22D3EE',
+    glow: 'rgba(34, 211, 238, 0.26)',
+    badge: 'text-cyan-300 border-cyan-400/35 bg-cyan-400/10',
   },
   Air: {
-    accent: '#A78BFA',
-    glow: 'rgba(167, 139, 250, 0.22)',
-    badge: 'text-violet-300 border-violet-400/30 bg-violet-400/10',
+    accent: '#C084FC',
+    glow: 'rgba(192, 132, 252, 0.26)',
+    badge: 'text-purple-300 border-purple-400/35 bg-purple-400/10',
   },
   Earth: {
-    accent: '#5EEAD4',
-    glow: 'rgba(94, 234, 212, 0.22)',
-    badge: 'text-teal-300 border-teal-400/30 bg-teal-400/10',
+    accent: '#F472B6',
+    glow: 'rgba(244, 114, 182, 0.24)',
+    badge: 'text-pink-300 border-pink-400/35 bg-pink-400/10',
   },
 };
 
@@ -135,11 +136,11 @@ export function TarotCardView({
   return (
     <div className="flex flex-col items-center gap-2.5">
       <div className="text-center">
-        <p className="text-xs font-medium tracking-wider text-[#D4AF37] uppercase">
+        <p className="font-data text-xs font-medium tracking-wider text-[#67E8F9] uppercase">
           {drawn.positionName}
         </p>
         {!compact && (
-          <p className="mt-0.5 max-w-[210px] text-[11px] text-[#8E96AA]">
+          <p className="mt-0.5 max-w-[210px] text-[11px] text-[#9BA3B8]">
             {drawn.positionMeaning}
           </p>
         )}
@@ -148,7 +149,7 @@ export function TarotCardView({
       <button
         type="button"
         onClick={revealed ? onInspect : onToggleReveal}
-        className={`group perspective-1000 relative cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded-2xl ${
+        className={`group perspective-1000 relative cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE] rounded-xl ${
           compact ? 'h-60 w-40' : 'h-72 w-48'
         }`}
         aria-label={
@@ -163,18 +164,10 @@ export function TarotCardView({
           }`}
         >
           {/* Card Back */}
-          <div className="backface-hidden celestial-glass-gold absolute inset-0 flex flex-col items-center justify-center rounded-2xl p-4 transition-colors duration-200 group-hover:border-[#E5C158]/60">
-            <div className="flex h-full w-full flex-col items-center justify-center rounded-xl border border-[#D4AF37]/30 bg-[#090E1B]/90">
-              <svg viewBox="0 0 80 80" className="h-16 w-16 text-[#D4AF37]" aria-hidden="true">
-                <circle cx="40" cy="40" r="28" fill="none" stroke="currentColor" strokeOpacity="0.45" />
-                <circle cx="40" cy="40" r="18" fill="none" stroke="currentColor" strokeDasharray="2 3" />
-                <path
-                  d="M40 12 L44 36 L68 40 L44 44 L40 68 L36 44 L12 40 L36 36 Z"
-                  fill="currentColor"
-                  opacity="0.8"
-                />
-              </svg>
-              <span className="mt-3 text-[11px] tracking-[0.2em] text-[#E5C158] uppercase">
+          <div className="backface-hidden celestial-glass-gold absolute inset-0 flex flex-col items-center justify-center rounded-xl p-3.5 transition-colors duration-200 group-hover:border-cyan-300/60">
+            <div className="flex h-full w-full flex-col items-center justify-center rounded-lg border border-white/20 bg-black/95">
+              <AstroidEmblem className="h-14 w-14 text-white transition-transform duration-300 group-hover:rotate-90" />
+              <span className="font-data mt-3 text-[10px] tracking-[0.22em] text-[#67E8F9] uppercase">
                 Tap to Reveal
               </span>
             </div>
@@ -182,8 +175,8 @@ export function TarotCardView({
 
           {/* Card Front */}
           <div
-            className="backface-hidden rotate-y-180 celestial-glass absolute inset-0 flex flex-col items-center justify-between rounded-2xl p-3.5 text-center transition-colors duration-200 group-hover:border-[#D4AF37]/50"
-            style={{ boxShadow: `0 16px 40px -16px ${palette.glow}` }}
+            className="backface-hidden rotate-y-180 celestial-glass absolute inset-0 flex flex-col items-center justify-between rounded-xl p-3.5 text-center transition-colors duration-200 group-hover:border-cyan-400/50"
+            style={{ boxShadow: `0 18px 42px -16px ${palette.glow}` }}
           >
             <div className="flex w-full items-center justify-between text-[10px]">
               <span className={`rounded-full border px-2 py-0.5 font-medium ${palette.badge}`}>
@@ -193,7 +186,7 @@ export function TarotCardView({
                 className={`font-data rounded-full px-2 py-0.5 ${
                   drawn.reversed
                     ? 'bg-rose-500/15 text-rose-300'
-                    : 'bg-emerald-500/15 text-emerald-300'
+                    : 'bg-cyan-500/15 text-cyan-300'
                 }`}
               >
                 {drawn.reversed ? 'Reversed' : 'Upright'}
@@ -210,10 +203,10 @@ export function TarotCardView({
             </div>
 
             <div>
-              <h4 className="font-editorial text-lg font-semibold leading-tight text-[#F4F1EA]">
+              <h4 className="font-display text-sm font-semibold tracking-wide text-white uppercase">
                 {drawn.card.name}
               </h4>
-              <p className="mt-0.5 text-[11px] text-[#A8B0C2]">{drawn.card.astrology}</p>
+              <p className="font-data mt-0.5 text-[10px] text-[#9BA3B8]">{drawn.card.astrology}</p>
             </div>
           </div>
         </div>

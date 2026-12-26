@@ -77,16 +77,22 @@ export function NatalWheelSvg({
       >
         <defs>
           <radialGradient id="wheelGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="rgba(212,175,55,0.12)" />
-            <stop offset="70%" stopColor="rgba(22,30,56,0.3)" />
-            <stop offset="100%" stopColor="rgba(7,10,18,0.85)" />
+            <stop offset="0%" stopColor="rgba(34,211,238,0.14)" />
+            <stop offset="62%" stopColor="rgba(168,85,247,0.14)" />
+            <stop offset="100%" stopColor="rgba(0,0,0,0.92)" />
           </radialGradient>
+          <linearGradient id="iridWheelRing" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#67E8F9" />
+            <stop offset="45%" stopColor="#C084FC" />
+            <stop offset="75%" stopColor="#F472B6" />
+            <stop offset="100%" stopColor="#FBBF24" />
+          </linearGradient>
         </defs>
 
         {/* Base cosmic disc */}
-        <circle cx={cx} cy={cy} r={rOuter} fill="url(#wheelGlow)" stroke="rgba(212,175,55,0.35)" strokeWidth="1.5" />
-        <circle cx={cx} cy={cy} r={rSignInner} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" />
-        <circle cx={cx} cy={cy} r={rHouseInner} fill="rgba(7,10,18,0.65)" stroke="rgba(212,175,55,0.22)" strokeWidth="1" />
+        <circle cx={cx} cy={cy} r={rOuter} fill="url(#wheelGlow)" stroke="url(#iridWheelRing)" strokeOpacity="0.7" strokeWidth="1.5" />
+        <circle cx={cx} cy={cy} r={rSignInner} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+        <circle cx={cx} cy={cy} r={rHouseInner} fill="rgba(2,3,6,0.78)" stroke="rgba(103,232,249,0.32)" strokeWidth="1" />
 
         {/* 12 Zodiac Sign Sectors */}
         {TROPICAL_SIGNS.map((signName, idx) => {
@@ -107,7 +113,7 @@ export function NatalWheelSvg({
                 y1={p1.y}
                 x2={p2.x}
                 y2={p2.y}
-                stroke="rgba(212,175,55,0.28)"
+                stroke="rgba(255,255,255,0.24)"
                 strokeWidth="1"
               />
               <line
@@ -115,7 +121,7 @@ export function NatalWheelSvg({
                 y1={cuspInner.y}
                 x2={cuspOuter.x}
                 y2={cuspOuter.y}
-                stroke="rgba(255,255,255,0.08)"
+                stroke="rgba(255,255,255,0.1)"
                 strokeWidth="1"
                 strokeDasharray="3 4"
               />
@@ -124,9 +130,9 @@ export function NatalWheelSvg({
                 y={labelPos.y}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill="#E5C158"
+                fill="#E2E8F0"
                 fontSize="15"
-                opacity="0.9"
+                opacity="0.92"
               >
                 {SIGN_GLYPHS[idx]}
               </text>
@@ -146,10 +152,10 @@ export function NatalWheelSvg({
             activeName === asp.planetA || activeName === asp.planetB;
           const color =
             asp.harmony === 'harmonious'
-              ? '#5EEAD4'
+              ? '#22D3EE'
               : asp.harmony === 'challenging'
-                ? '#FB7185'
-                : '#E5C158';
+                ? '#F472B6'
+                : '#C084FC';
 
           return (
             <line
@@ -171,14 +177,14 @@ export function NatalWheelSvg({
           y1={cy}
           x2={cx + rOuter}
           y2={cy}
-          stroke="rgba(229,193,88,0.45)"
+          stroke="rgba(103,232,249,0.5)"
           strokeWidth="1.2"
           strokeDasharray="5 4"
         />
-        <text x={cx - rOuter + 14} y={cy - 8} fill="#E5C158" fontSize="10" fontWeight="600">
+        <text x={cx - rHouseInner + 8} y={cy - 7} textAnchor="start" fill="#67E8F9" fontSize="9.5" fontWeight="600">
           ASC
         </text>
-        <text x={cx + rOuter - 32} y={cy - 8} fill="#94A3B8" fontSize="10" fontWeight="600">
+        <text x={cx + rHouseInner - 8} y={cy - 7} textAnchor="end" fill="#94A3B8" fontSize="9.5" fontWeight="600">
           DSC
         </text>
 
@@ -197,7 +203,7 @@ export function NatalWheelSvg({
               y1={mcInner.y}
               x2={mcOuter.x}
               y2={mcOuter.y}
-              stroke="rgba(165,196,255,0.4)"
+              stroke="rgba(192,132,252,0.55)"
               strokeWidth="1.2"
               strokeDasharray="4 4"
             />
@@ -205,19 +211,19 @@ export function NatalWheelSvg({
         })()}
 
         {/* Center Reticle */}
-        <circle cx={cx} cy={cy} r="28" fill="rgba(13,19,38,0.9)" stroke="rgba(212,175,55,0.3)" />
+        <circle cx={cx} cy={cy} r="30" fill="rgba(4,5,10,0.94)" stroke="url(#iridWheelRing)" strokeOpacity="0.55" />
         <text
           x={cx}
           y={cy - 3}
           textAnchor="middle"
-          fill="#E5C158"
-          fontSize="10"
-          fontWeight="600"
-          letterSpacing="1.5"
+          fill="#FFFFFF"
+          fontSize="9"
+          fontWeight="700"
+          letterSpacing="1.6"
         >
           {tradition === 'western' ? 'TROPICAL' : 'SIDEREAL'}
         </text>
-        <text x={cx} y={cy + 11} textAnchor="middle" fill="#9CA3AF" fontSize="8">
+        <text x={cx} y={cy + 11} textAnchor="middle" fill="#67E8F9" fontSize="8">
           {tradition === 'western' ? 'WHOLE SIGN' : 'LAHIRI'}
         </text>
 
@@ -241,15 +247,15 @@ export function NatalWheelSvg({
                 y1={tickStart.y}
                 x2={tickEnd.x}
                 y2={tickEnd.y}
-                stroke={isSelected ? '#E5C158' : 'rgba(244,241,234,0.45)'}
+                stroke={isSelected ? '#67E8F9' : 'rgba(255,255,255,0.45)'}
                 strokeWidth={isSelected ? 2 : 1}
               />
               <circle
                 cx={pos.x}
                 cy={pos.y}
                 r={isSelected ? 13 : 11}
-                fill={isSelected ? 'rgba(212,175,55,0.28)' : 'rgba(11,16,30,0.92)'}
-                stroke={isSelected ? '#E5C158' : 'rgba(255,255,255,0.22)'}
+                fill={isSelected ? 'rgba(34,211,238,0.25)' : 'rgba(4,5,10,0.95)'}
+                stroke={isSelected ? '#67E8F9' : 'rgba(255,255,255,0.28)'}
                 strokeWidth={isSelected ? 1.5 : 1}
               />
               <text
@@ -257,7 +263,7 @@ export function NatalWheelSvg({
                 y={pos.y}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill={isSelected ? '#FDE68A' : '#F4F1EA'}
+                fill={isSelected ? '#A5F3FC' : '#FFFFFF'}
                 fontSize="12"
               >
                 {planet.symbol}
@@ -268,10 +274,10 @@ export function NatalWheelSvg({
       </svg>
 
       {/* Active Planet Inspection Readout */}
-      <div className="mt-2 min-h-[2.5rem] text-center text-xs text-[#C7BFA8]">
+      <div className="mt-2 min-h-[2.5rem] text-center text-xs text-[#C7CDD8]">
         {activeNode ? (
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-[#D4AF37]/30 bg-[#0F1629]/90 px-3.5 py-1.5">
-            <span className="font-semibold text-[#E5C158]">
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 rounded-lg border border-cyan-400/35 bg-black/90 px-3.5 py-1.5">
+            <span className="font-semibold text-[#67E8F9]">
               {activeNode.planet.symbol} {activeNode.planet.planet}
             </span>
             <span>

@@ -2,26 +2,29 @@
 
 @layer base {
   :root {
-    --font-serif: 'Cormorant Garamond', Georgia, serif;
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-display: 'Orbitron', system-ui, sans-serif;
+    --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --irid-cyan: #22d3ee;
+    --irid-violet: #a855f7;
+    --irid-magenta: #ec4899;
+    --irid-amber: #f59e0b;
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #070a12;
-    color: #f4f1ea;
+    background-color: #000000;
+    color: #f5f7fa;
     overflow-x: hidden;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(212, 175, 55, 0.12), transparent 70%),
-      radial-gradient(ellipse 60% 45% at 85% 20%, rgba(56, 88, 168, 0.14), transparent 70%),
-      radial-gradient(ellipse 50% 40% at 15% 80%, rgba(102, 72, 160, 0.1), transparent 70%);
-    background-attachment: fixed;
   }
 
-  h1, h2, h3, .font-editorial {
-    font-family: var(--font-serif);
-    letter-spacing: 0.01em;
+  h1, h2, h3, .font-editorial, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0.03em;
   }
 
   .font-data {
@@ -29,30 +32,147 @@
   }
 }
 
+/* Pure OLED Obsidian Glass Panels inspired by Iridescent.AI */
 .celestial-glass {
-  background: rgba(14, 20, 38, 0.76);
+  background: rgba(6, 8, 14, 0.86);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 20px 50px -15px rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.85);
 }
 
 .celestial-glass-gold {
-  background: linear-gradient(145deg, rgba(22, 29, 52, 0.85), rgba(11, 16, 30, 0.9));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(212, 175, 55, 0.32);
-  box-shadow: 0 18px 45px -15px rgba(212, 175, 55, 0.14);
+  background: linear-gradient(155deg, rgba(10, 12, 22, 0.92), rgba(3, 4, 8, 0.95));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 20px 50px -18px rgba(0, 0, 0, 0.9),
+    0 0 36px -14px rgba(168, 85, 247, 0.2),
+    inset 0 1px 0 0 rgba(34, 211, 238, 0.28);
 }
 
-.starfield-bg {
-  background-image:
-    radial-gradient(1px 1px at 12% 18%, rgba(244, 241, 234, 0.35), transparent),
-    radial-gradient(1px 1px at 34% 72%, rgba(212, 175, 55, 0.35), transparent),
-    radial-gradient(1.5px 1.5px at 58% 24%, rgba(244, 241, 234, 0.3), transparent),
-    radial-gradient(1px 1px at 78% 62%, rgba(165, 196, 255, 0.35), transparent),
-    radial-gradient(1px 1px at 91% 14%, rgba(212, 175, 55, 0.3), transparent);
-  background-size: 420px 420px;
+.iridescent-text-gradient {
+  background: linear-gradient(110deg, #ffffff 10%, #67e8f9 42%, #c084fc 70%, #f472b6 90%, #fbbf24 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.iridescent-hairline {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.9),
+    rgba(34, 211, 238, 0.65),
+    rgba(168, 85, 247, 0.65),
+    rgba(236, 72, 153, 0.4),
+    rgba(255, 255, 255, 0.15)
+  );
+  transform-origin: left center;
+  animation: rule-expand 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Signature Iridescent Split CTA Micro-interaction */
+.irid-cta-btn {
+  display: inline-flex;
+  align-items: stretch;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.irid-cta-btn:hover:not(:disabled) {
+  border-color: #67e8f9;
+  box-shadow: 0 0 24px -6px rgba(34, 211, 238, 0.55);
+}
+
+.irid-cta-label-track {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 42px;
+  overflow: hidden;
+}
+
+.irid-cta-label-track > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
+  flex-shrink: 0;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.irid-cta-btn:hover:not(:disabled) .irid-cta-label-track > span {
+  transform: translateY(-42px);
+}
+
+.irid-cta-icon-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  background: #ffffff;
+  color: #000000;
+  transition: background-color 200ms ease;
+}
+
+.irid-cta-btn:hover:not(:disabled) .irid-cta-icon-box {
+  background: linear-gradient(135deg, #ffffff 0%, #a5f3fc 100%);
+}
+
+.irid-cta-star {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.irid-cta-btn:hover:not(:disabled) .irid-cta-star {
+  transform: rotate(180deg) scale(1.12);
+}
+
+/* Marquee & Entrance Reveals */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 34s linear infinite;
+}
+
+@keyframes word-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+@keyframes rule-expand {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.reveal-word {
+  display: inline-block;
+  animation: word-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* 3D card flip helpers */
@@ -71,6 +191,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .marquee-track,
+  .reveal-word,
+  .iridescent-hairline {
+    animation: none !important;
+    transform: none !important;
+    opacity: 1 !important;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;

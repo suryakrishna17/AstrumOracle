@@ -37,25 +37,25 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ai-settings-title"
     >
-      <div className="celestial-glass-gold w-full max-w-lg rounded-2xl p-6">
-        <div className="flex items-start justify-between border-b border-white/10 pb-4">
+      <div className="celestial-glass-gold w-full max-w-lg rounded-xl p-6">
+        <div className="flex items-start justify-between border-b border-white/15 pb-4">
           <div>
-            <h2 id="ai-settings-title" className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+            <h2 id="ai-settings-title" className="font-display text-lg font-semibold tracking-wider text-white uppercase">
               AI Oracle Engine Settings
             </h2>
-            <p className="mt-1 text-xs text-[#A8B0C2]">
+            <p className="mt-1 text-xs text-[#A3ACBE]">
               Connect Gemini, OpenAI, OpenRouter, Ollama, or use the built-in Local Celestial Engine.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-[#A8B0C2] transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-[#A3ACBE] transition-colors hover:bg-white/10 hover:text-white"
             aria-label="Close AI settings"
           >
             <X className="h-5 w-5" />
@@ -63,16 +63,16 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
         </div>
 
         {/* Server Env Status */}
-        <div className="mt-4 rounded-xl border border-white/10 bg-[#070A12]/60 p-3.5 text-xs">
-          <div className="flex items-center gap-2 font-medium text-[#E5C158]">
+        <div className="mt-4 rounded-lg border border-white/15 bg-black/80 p-3.5 text-xs">
+          <div className="flex items-center gap-2 font-medium text-[#67E8F9]">
             <Cpu className="h-4 w-4" />
             <span>Server Environment Status</span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-[#C7BFA8]">
+          <div className="mt-2 flex flex-wrap gap-3 text-[#C7CDD8]">
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2
                 className={`h-3.5 w-3.5 ${
-                  health?.configuredProviders.gemini ? 'text-emerald-400' : 'text-slate-500'
+                  health?.configuredProviders.gemini ? 'text-cyan-400' : 'text-slate-500'
                 }`}
               />
               Gemini `.env`: {health?.configuredProviders.gemini ? 'Configured' : 'Not set'}
@@ -80,7 +80,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
             <span className="inline-flex items-center gap-1.5">
               <CheckCircle2
                 className={`h-3.5 w-3.5 ${
-                  health?.configuredProviders.openaiCompatible ? 'text-emerald-400' : 'text-slate-500'
+                  health?.configuredProviders.openaiCompatible ? 'text-cyan-400' : 'text-slate-500'
                 }`}
               />
               OpenAI-Compatible `.env`:{' '}
@@ -92,7 +92,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
         {/* Provider Form */}
         <div className="mt-4 space-y-4">
           <div>
-            <label className="block text-xs font-medium text-[#C7BFA8]" htmlFor="ai-provider">
+            <label className="block text-xs font-medium text-[#C7CDD8]" htmlFor="ai-provider">
               Provider Mode
             </label>
             <select
@@ -101,7 +101,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               onChange={(e) =>
                 setDraft({ ...draft, provider: e.target.value as AiConfig['provider'] })
               }
-              className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-sm text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+              className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
             >
               <option value="auto">Auto (Server .env → Local Celestial Fallback)</option>
               <option value="gemini">Google Gemini API</option>
@@ -113,8 +113,8 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
           {(draft.provider === 'gemini' || draft.provider === 'openai-compatible') && (
             <>
               <div>
-                <label className="flex items-center gap-1.5 text-xs font-medium text-[#C7BFA8]" htmlFor="ai-key">
-                  <KeyRound className="h-3.5 w-3.5 text-[#D4AF37]" />
+                <label className="flex items-center gap-1.5 text-xs font-medium text-[#C7CDD8]" htmlFor="ai-key">
+                  <KeyRound className="h-3.5 w-3.5 text-[#67E8F9]" />
                   API Key (stored locally in your browser)
                 </label>
                 <input
@@ -125,13 +125,13 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
                   placeholder={
                     draft.provider === 'gemini' ? 'AIza...' : 'sk-... (optional for local Ollama)'
                   }
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                 />
               </div>
 
               {draft.provider === 'openai-compatible' && (
                 <div>
-                  <label className="block text-xs font-medium text-[#C7BFA8]" htmlFor="ai-baseurl">
+                  <label className="block text-xs font-medium text-[#C7CDD8]" htmlFor="ai-baseurl">
                     Base URL
                   </label>
                   <input
@@ -140,13 +140,13 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
                     value={draft.baseUrl ?? 'https://api.openai.com/v1'}
                     onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
                     placeholder="https://api.openai.com/v1 or http://localhost:11434/v1"
-                    className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 font-data text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-[#C7BFA8]" htmlFor="ai-model">
+                <label className="block text-xs font-medium text-[#C7CDD8]" htmlFor="ai-model">
                   Model Name (optional)
                 </label>
                 <input
@@ -157,18 +157,18 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
                   placeholder={
                     draft.provider === 'gemini' ? 'gemini-2.5-flash' : 'gpt-4o-mini'
                   }
-                  className="mt-1.5 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 font-data text-xs text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                  className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 font-data text-xs text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                 />
               </div>
             </>
           )}
         </div>
 
-        <div className="mt-6 flex justify-end gap-3 border-t border-white/10 pt-4">
+        <div className="mt-6 flex justify-end gap-3 border-t border-white/15 pt-4">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] cursor-pointer rounded-xl border border-white/15 px-4 text-sm text-[#C7BFA8] transition-colors hover:bg-white/5"
+            className="min-h-[44px] cursor-pointer rounded-lg border border-white/20 px-4 text-sm text-[#C7CDD8] transition-colors hover:bg-white/10 hover:text-white"
           >
             Cancel
           </button>
@@ -178,7 +178,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               onSave(draft);
               onClose();
             }}
-            className="min-h-[44px] cursor-pointer rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#070A12] transition-colors hover:bg-[#E5C158]"
+            className="min-h-[44px] cursor-pointer rounded-lg bg-white px-5 font-display text-xs font-bold tracking-wider text-black uppercase transition-colors hover:bg-cyan-300"
           >
             Save Engine Settings
           </button>

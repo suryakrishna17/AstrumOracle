@@ -10,9 +10,7 @@ import {
   RotateCcw,
   Send,
   Shuffle,
-  SlidersHorizontal,
   Sparkles,
-  Stars,
   SunMoon,
   Trash2,
   X,
@@ -38,6 +36,8 @@ import type {
   SpreadType,
 } from '../shared/types';
 import { AiSettingsModal } from './components/AiSettingsModal';
+import { IridescentBackdrop } from './components/IridescentBackdrop';
+import { AstroidEmblem, IridescentSplitCta } from './components/IridescentCta';
 import { LocationSearchField } from './components/LocationSearchField';
 import { MarkdownRenderer } from './components/MarkdownRenderer';
 import { NatalWheelSvg } from './components/NatalWheelSvg';
@@ -380,27 +380,27 @@ export default function App() {
       : journal.filter((j) => j.mode === journalFilter);
 
   return (
-    <div className="starfield-bg min-h-screen pb-16">
-      {/* Floating Top Navigation */}
-      <header className="sticky top-3 z-40 mx-auto max-w-7xl px-4">
-        <div className="celestial-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-2.5">
-          {/* Brand */}
+    <div className="relative min-h-screen bg-black pb-14 text-[#F5F7FA]">
+      <IridescentBackdrop />
+
+      {/* Fixed Minimal HUD Top Header inspired by Iridescent.AI */}
+      <header className="sticky top-0 z-40 border-b border-white/15 bg-black/75 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          {/* Geometric Wordmark + Emblem */}
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#E5C158]">
-              <Stars className="h-5 w-5" />
-            </div>
+            <AstroidEmblem className="h-6 w-6 shrink-0 text-white" />
             <div>
-              <h1 className="font-editorial text-xl font-semibold tracking-wide text-[#F4F1EA]">
-                Astrum Oracle
+              <h1 className="font-display text-sm font-bold tracking-[0.18em] text-white uppercase sm:text-base">
+                ASTRUM.ORACLE
               </h1>
-              <p className="text-[11px] text-[#8E96AA]">
-                Ephemeris · Tarot · AI Synthesis
+              <p className="font-data text-[10px] tracking-wider text-[#9BA3B8]">
+                EPHEMERIS · TAROT · AI SYNTHESIS
               </p>
             </div>
           </div>
 
           {/* Primary Navigation */}
-          <nav className="flex flex-wrap items-center gap-1.5" aria-label="Main workspace tabs">
+          <nav className="flex flex-wrap items-center gap-1" aria-label="Main workspace tabs">
             {(
               [
                 { id: 'observatory', label: 'Natal Chart', icon: Compass },
@@ -417,23 +417,23 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl px-3.5 text-xs font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus:outline-none ${
+                  className={`flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus:outline-none ${
                     active
-                      ? 'bg-[#D4AF37] text-[#070A12] font-semibold'
-                      : 'text-[#CFC9BC] hover:bg-white/5 hover:text-[#F4F1EA]'
+                      ? 'bg-white text-black font-semibold'
+                      : 'text-[#CBD2E0] hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5" />
                   <span>{tab.label}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Tradition Toggle + AI Settings */}
-          <div className="flex items-center gap-2">
+          {/* Tradition Toggle + Split CTA AI Settings */}
+          <div className="flex items-center gap-2.5">
             <div
-              className="flex rounded-xl border border-white/10 bg-[#070A12]/70 p-0.5"
+              className="flex rounded-md border border-white/20 bg-black p-0.5"
               role="group"
               aria-label="Astrology tradition"
             >
@@ -442,10 +442,10 @@ export default function App() {
                   key={mode}
                   type="button"
                   onClick={() => setTradition(mode)}
-                  className={`min-h-[36px] cursor-pointer rounded-lg px-3 text-xs font-medium capitalize transition-colors ${
+                  className={`min-h-[34px] cursor-pointer rounded px-2.5 font-data text-[11px] font-medium uppercase transition-colors ${
                     tradition === mode
-                      ? 'bg-[#1D2744] text-[#E5C158] border border-[#D4AF37]/30'
-                      : 'text-[#8E96AA] hover:text-[#F4F1EA]'
+                      ? 'bg-white text-black font-semibold'
+                      : 'text-[#9BA3B8] hover:text-white'
                   }`}
                 >
                   {mode}
@@ -453,32 +453,97 @@ export default function App() {
               ))}
             </div>
 
-            <button
-              type="button"
+            <IridescentSplitCta
+              label="AI Engine"
+              hoverLabel="Configure"
               onClick={() => setSettingsOpen(true)}
-              className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-medium text-[#E5C158] transition-colors hover:border-[#D4AF37]/50 hover:bg-[#D4AF37]/10"
               aria-label="Configure AI Oracle Engine"
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              <span className="hidden sm:inline">AI Engine</span>
-            </button>
+            />
           </div>
         </div>
       </header>
 
+      {/* Iridescent Hero Observatory Telemetry Banner */}
+      <section className="relative z-10 border-b border-white/15">
+        <div className="mx-auto max-w-7xl px-4 pt-7 pb-6 sm:px-6">
+          {/* 3-Column Spec Sheet Row */}
+          <div className="font-data grid grid-cols-1 gap-2 border-b border-white/10 pb-4 text-[11px] tracking-wider text-[#C7CDD8] sm:grid-cols-3">
+            <span>
+              ACTIVE CHART · <strong className="text-white">{birthInput.name.toUpperCase()}</strong>
+            </span>
+            <span className="sm:text-center">
+              {tradition === 'western'
+                ? 'TROPICAL EPHEMERIS · VSOP87'
+                : `SIDEREAL LAHIRI · ${chart.ayanamsa}°`}
+            </span>
+            <span className="sm:text-right text-[#67E8F9]">
+              ☉ {(tradition === 'western' ? sun.tropicalSign : sun.siderealSign).toUpperCase()} · ☽{' '}
+              {(tradition === 'western' ? moon.tropicalSign : moon.siderealSign).toUpperCase()} · ↑{' '}
+              {(tradition === 'western' ? chart.ascendantSignWestern : chart.ascendantSignVedic).toUpperCase()}
+            </span>
+          </div>
+
+          {/* Oversized Split Display Title + Structural Rule + Split CTA */}
+          <div className="mt-5 space-y-2">
+            <div className="overflow-hidden">
+              <p className="reveal-word font-display text-2xl font-bold tracking-[0.06em] text-white uppercase sm:text-4xl lg:text-5xl">
+                CELESTIAL TELEMETRY
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex min-w-[220px] flex-1 items-center gap-4">
+                <AstroidEmblem className="h-7 w-7 shrink-0 text-white" />
+                <div className="iridescent-hairline flex-1" />
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="overflow-hidden">
+                  <span
+                    className="reveal-word font-display iridescent-text-gradient text-2xl font-extrabold tracking-[0.08em] uppercase sm:text-4xl lg:text-5xl"
+                    style={{ animationDelay: '120ms' }}
+                  >
+                    DECODED
+                  </span>
+                </div>
+                <IridescentSplitCta
+                  label={loadingOracle ? 'Reading...' : 'Read Chart'}
+                  hoverLabel="Run Oracle"
+                  disabled={loadingOracle}
+                  onClick={() => {
+                    setActiveTab('observatory');
+                    handleRunNatalReading();
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Minimal Horizontal Spec Marquee Ticker */}
+        <div className="overflow-hidden border-t border-white/10 bg-black/55 py-2">
+          <div className="marquee-track font-display text-[11px] tracking-[0.26em] text-white/50 uppercase">
+            <span className="px-6">
+              ASTRUM ORACLE · WESTERN &amp; VEDIC EPHEMERIS · VIMSHOTTARI DASHA · ASHTAKAVARGA 337 · 78-CARD TAROT · PLAIN-ENGLISH DEDUCTION ·
+            </span>
+            <span aria-hidden="true" className="px-6">
+              ASTRUM ORACLE · WESTERN &amp; VEDIC EPHEMERIS · VIMSHOTTARI DASHA · ASHTAKAVARGA 337 · 78-CARD TAROT · PLAIN-ENGLISH DEDUCTION ·
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* Toast Notice */}
       {savedNotice && (
-        <div className="fixed right-6 bottom-6 z-50 rounded-xl border border-[#D4AF37]/50 bg-[#111728]/95 px-4 py-2.5 text-xs font-medium text-[#E5C158] shadow-xl">
+        <div className="fixed right-6 bottom-6 z-50 rounded-lg border border-cyan-400/50 bg-black/95 px-4 py-2.5 font-data text-xs font-medium text-[#67E8F9] shadow-2xl">
           {savedNotice}
         </div>
       )}
 
       {/* Main Content */}
-      <main className="mx-auto mt-6 max-w-7xl px-4">
+      <main className="relative z-10 mx-auto mt-6 max-w-7xl px-4 sm:px-6">
         {oracleError && (
           <div
             role="alert"
-            className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+            className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-500/45 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
           >
             <span>{oracleError}</span>
             <button
@@ -496,9 +561,9 @@ export default function App() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Column: Birth Form + Wheel */}
             <section className="space-y-6 lg:col-span-5">
-              <div className="celestial-glass rounded-2xl p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-                  <h2 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+              <div className="celestial-glass rounded-xl p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+                  <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                     Birth Coordinates
                   </h2>
                   <div className="flex items-center gap-2">
@@ -509,7 +574,7 @@ export default function App() {
                         const found = profiles.find((p) => p.id === e.target.value);
                         if (found) setBirthInput(found);
                       }}
-                      className="min-h-[36px] rounded-lg border border-white/15 bg-[#090E1B] px-2.5 text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                      className="min-h-[36px] rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                     >
                       {profiles.map((p) => (
                         <option key={p.id ?? p.name} value={p.id}>
@@ -521,7 +586,7 @@ export default function App() {
                       type="button"
                       onClick={handleNewProfile}
                       title="New birth profile"
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/15 text-[#CFC9BC] hover:border-[#D4AF37]/50 hover:text-[#E5C158]"
+                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/20 text-[#CBD2E0] hover:border-cyan-400 hover:text-cyan-300"
                     >
                       <Plus className="h-4 w-4" />
                     </button>
@@ -530,7 +595,7 @@ export default function App() {
                         type="button"
                         onClick={handleDeleteProfile}
                         title="Delete selected profile"
-                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/15 text-[#CFC9BC] hover:border-rose-400/50 hover:text-rose-300"
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-white/20 text-[#CBD2E0] hover:border-rose-400/50 hover:text-rose-300"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -540,7 +605,7 @@ export default function App() {
 
                 <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="profile-name">
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="profile-name">
                       Name
                     </label>
                     <input
@@ -548,11 +613,11 @@ export default function App() {
                       type="text"
                       value={birthInput.name}
                       onChange={(e) => setBirthInput({ ...birthInput, name: e.target.value })}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-sm text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="birth-date">
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="birth-date">
                       Birth Date
                     </label>
                     <input
@@ -560,11 +625,11 @@ export default function App() {
                       type="date"
                       value={birthInput.date}
                       onChange={(e) => setBirthInput({ ...birthInput, date: e.target.value })}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 font-data text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-lg border border-white/20 bg-black px-3 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="birth-time">
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="birth-time">
                       Birth Time (24h)
                     </label>
                     <input
@@ -572,11 +637,11 @@ export default function App() {
                       type="time"
                       value={birthInput.time}
                       onChange={(e) => setBirthInput({ ...birthInput, time: e.target.value })}
-                      className="mt-1 min-h-[42px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 font-data text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                      className="mt-1 min-h-[42px] w-full rounded-lg border border-white/20 bg-black px-3 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-[11px] font-medium text-[#A8B0C2]">
+                    <label className="mb-1 block text-[11px] font-medium text-[#A3ACBE]">
                       Birth Place (Any city, town, or village worldwide)
                     </label>
                     <LocationSearchField
@@ -598,7 +663,7 @@ export default function App() {
                   </div>
                   <div className="grid grid-cols-3 gap-2 sm:col-span-2">
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="birth-lat">
+                      <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="birth-lat">
                         Latitude (°N)
                       </label>
                       <input
@@ -612,11 +677,11 @@ export default function App() {
                             latitude: Number(e.target.value),
                           })
                         }
-                        className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-2.5 font-data text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-2.5 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="birth-lon">
+                      <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="birth-lon">
                         Longitude (°E)
                       </label>
                       <input
@@ -630,11 +695,11 @@ export default function App() {
                             longitude: Number(e.target.value),
                           })
                         }
-                        className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-2.5 font-data text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-2.5 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="birth-tz">
+                      <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="birth-tz">
                         UTC Offset (hrs)
                       </label>
                       <input
@@ -648,12 +713,12 @@ export default function App() {
                             timezoneOffsetHours: Number(e.target.value),
                           })
                         }
-                        className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-2.5 font-data text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                        className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-2.5 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="node-type">
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="node-type">
                       Rahu / Ketu Node Calculation
                     </label>
                     <select
@@ -665,7 +730,7 @@ export default function App() {
                           nodeType: e.target.value as 'mean' | 'true',
                         })
                       }
-                      className="mt-1 min-h-[40px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-xs text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                      className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-3 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                     >
                       <option value="mean">Mean Node (AstroSage / Vedic Standard)</option>
                       <option value="true">True Node (Oscillating)</option>
@@ -677,7 +742,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleSaveProfile}
-                    className="min-h-[44px] flex-1 cursor-pointer rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 text-xs font-semibold text-[#E5C158] transition-colors hover:bg-[#D4AF37]/20"
+                    className="min-h-[44px] flex-1 cursor-pointer rounded-lg border border-white/25 bg-black px-4 font-display text-[11px] font-semibold tracking-wider text-white uppercase transition-colors hover:border-cyan-400 hover:text-cyan-300"
                   >
                     Save Profile
                   </button>
@@ -685,7 +750,7 @@ export default function App() {
                     type="button"
                     onClick={handleRunNatalReading}
                     disabled={loadingOracle}
-                    className="flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 text-xs font-semibold text-[#070A12] transition-colors hover:bg-[#E5C158] disabled:opacity-50"
+                    className="flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-4 font-display text-[11px] font-bold tracking-wider text-black uppercase transition-colors hover:bg-cyan-300 disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4" />
                     {loadingOracle ? 'Reading Sky...' : 'AI Natal Reading'}
@@ -694,12 +759,12 @@ export default function App() {
               </div>
 
               {/* Natal Wheel SVG */}
-              <div className="celestial-glass rounded-2xl p-5">
+              <div className="celestial-glass rounded-xl p-5">
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="font-editorial text-xl font-semibold text-[#F4F1EA]">
+                  <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
                     Celestial Wheel
                   </h3>
-                  <span className="font-data text-[11px] text-[#8E96AA]">
+                  <span className="font-data text-[11px] text-[#67E8F9]">
                     {tradition === 'western'
                       ? 'Tropical · Whole Sign'
                       : `Lahiri Ayanamsa ${chart.ayanamsa}°`}
@@ -712,11 +777,11 @@ export default function App() {
                   onSelectPlanet={setSelectedPlanet}
                 />
                 {selectedPlanet && (
-                  <div className="mt-3 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/10 p-3 text-xs text-[#F4F1EA]">
-                    <p className="font-semibold text-[#E5C158]">
+                  <div className="mt-3 rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-3 text-xs text-white">
+                    <p className="font-semibold text-[#67E8F9]">
                       Plain-English Meaning: {selectedPlanet.symbol} {selectedPlanet.planet}
                     </p>
-                    <p className="mt-1 leading-relaxed text-[#CFC9BC]">
+                    <p className="mt-1 leading-relaxed text-[#CBD2E0]">
                       {deducePlanetMeaning(selectedPlanet, tradition)}
                     </p>
                   </div>
@@ -728,56 +793,56 @@ export default function App() {
             <section className="space-y-6 lg:col-span-7">
               {/* Big Three Summary */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="celestial-glass-gold rounded-2xl p-4">
-                  <p className="text-[11px] font-medium tracking-wider text-[#D4AF37] uppercase">
+                <div className="celestial-glass-gold rounded-xl p-4">
+                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
                     ☉ Sun Sign
                   </p>
-                  <p className="font-editorial mt-1 text-2xl font-semibold text-[#F4F1EA]">
+                  <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
                     {tradition === 'western' ? sun.tropicalSign : sun.siderealSign}
                   </p>
-                  <p className="font-data mt-1 text-xs text-[#A8B0C2]">
+                  <p className="font-data mt-1 text-xs text-[#A3ACBE]">
                     {formatDegree(
                       tradition === 'western' ? sun.tropicalDegree : sun.siderealDegree,
                     )}{' '}
                     · House {tradition === 'western' ? sun.houseWestern : sun.houseVedic}
                   </p>
                   {tradition === 'vedic' && (
-                    <p className="mt-1 text-[11px] text-[#A5C4FF]">
+                    <p className="mt-1 text-[11px] text-[#C084FC]">
                       {sun.vedicSignName} · {sun.nakshatra} P{sun.nakshatraPada}
                     </p>
                   )}
                 </div>
 
-                <div className="celestial-glass-gold rounded-2xl p-4">
-                  <p className="text-[11px] font-medium tracking-wider text-[#D4AF37] uppercase">
+                <div className="celestial-glass-gold rounded-xl p-4">
+                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#C084FC] uppercase">
                     ☽ Moon Sign
                   </p>
-                  <p className="font-editorial mt-1 text-2xl font-semibold text-[#F4F1EA]">
+                  <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
                     {tradition === 'western' ? moon.tropicalSign : moon.siderealSign}
                   </p>
-                  <p className="font-data mt-1 text-xs text-[#A8B0C2]">
+                  <p className="font-data mt-1 text-xs text-[#A3ACBE]">
                     {formatDegree(
                       tradition === 'western' ? moon.tropicalDegree : moon.siderealDegree,
                     )}{' '}
                     · House {tradition === 'western' ? moon.houseWestern : moon.houseVedic}
                   </p>
                   {tradition === 'vedic' && (
-                    <p className="mt-1 text-[11px] text-[#A5C4FF]">
+                    <p className="mt-1 text-[11px] text-[#67E8F9]">
                       {moon.vedicSignName} · {moon.nakshatra} P{moon.nakshatraPada}
                     </p>
                   )}
                 </div>
 
-                <div className="celestial-glass-gold rounded-2xl p-4">
-                  <p className="text-[11px] font-medium tracking-wider text-[#D4AF37] uppercase">
+                <div className="celestial-glass-gold rounded-xl p-4">
+                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#F472B6] uppercase">
                     ↑ Ascendant (Rising)
                   </p>
-                  <p className="font-editorial mt-1 text-2xl font-semibold text-[#F4F1EA]">
+                  <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
                     {tradition === 'western'
                       ? chart.ascendantSignWestern
                       : chart.ascendantSignVedic}
                   </p>
-                  <p className="font-data mt-1 text-xs text-[#A8B0C2]">
+                  <p className="font-data mt-1 text-xs text-[#A3ACBE]">
                     {formatDegree(
                       tradition === 'western'
                         ? chart.ascendantDegreeWestern
@@ -786,7 +851,7 @@ export default function App() {
                     · House 1
                   </p>
                   {tradition === 'vedic' && (
-                    <p className="mt-1 text-[11px] text-[#A5C4FF]">
+                    <p className="mt-1 text-[11px] text-[#67E8F9]">
                       {chart.ascendantVedicName} · {chart.ascendantNakshatra} P
                       {chart.ascendantPada}
                     </p>
@@ -795,17 +860,17 @@ export default function App() {
               </div>
 
               {/* Live Plain-English Scenario Deduction */}
-              <div className="celestial-glass rounded-2xl p-5">
-                <div className="border-b border-white/10 pb-3">
+              <div className="celestial-glass rounded-xl p-5">
+                <div className="border-b border-white/15 pb-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-editorial text-2xl font-semibold text-[#E5C158]">
-                      What Your Chart Means (Plain-English Deduction)
+                    <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
+                      What Your Chart Means
                     </h3>
-                    <span className="rounded-full border border-[#D4AF37]/30 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-medium text-[#E5C158] uppercase">
-                      No Astrology Jargon Needed
+                    <span className="font-data rounded-md border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-medium text-[#67E8F9] uppercase">
+                      Plain-English Deduction
                     </span>
                   </div>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#F4F1EA]">
+                  <p className="mt-2 text-sm leading-relaxed text-white">
                     {deduction.headline}
                   </p>
                 </div>
@@ -815,13 +880,13 @@ export default function App() {
                   {deduction.bigThree.map((item) => (
                     <div
                       key={item.title}
-                      className="rounded-xl border border-white/10 bg-[#080C17]/80 p-3 text-xs"
+                      className="rounded-lg border border-white/15 bg-black/80 p-3 text-xs"
                     >
-                      <p className="font-semibold text-[#E5C158]">{item.title}</p>
-                      <p className="font-data mt-0.5 text-[10px] text-[#A5C4FF]">
+                      <p className="font-semibold text-[#67E8F9]">{item.title}</p>
+                      <p className="font-data mt-0.5 text-[10px] text-[#C084FC]">
                         {item.placement}
                       </p>
-                      <p className="mt-1.5 leading-relaxed text-[#CFC9BC]">
+                      <p className="mt-1.5 leading-relaxed text-[#CBD2E0]">
                         {item.plainMeaning}
                       </p>
                     </div>
@@ -829,30 +894,30 @@ export default function App() {
                 </div>
 
                 {/* Current Scenario Deduction */}
-                <div className="mt-4 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/5 p-4 text-xs">
-                  <p className="text-[11px] font-semibold tracking-wider text-[#E5C158] uppercase">
+                <div className="mt-4 rounded-lg border border-purple-400/35 bg-purple-500/10 p-4 text-xs">
+                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
                     Deduction of Your Current Scenario
                   </p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#F4F1EA]">
+                  <p className="mt-1.5 text-sm leading-relaxed text-white">
                     {deduction.currentScenario.summary}
                   </p>
                   <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                    <div className="rounded-lg bg-[#080C17]/75 p-2.5">
-                      <span className="font-semibold text-[#E5C158]">Career &amp; Money: </span>
-                      <span className="text-[#CFC9BC]">
+                    <div className="rounded-lg border border-white/10 bg-black/85 p-2.5">
+                      <span className="font-semibold text-[#67E8F9]">Career &amp; Money: </span>
+                      <span className="text-[#CBD2E0]">
                         {deduction.currentScenario.careerAndMoney}
                       </span>
                     </div>
-                    <div className="rounded-lg bg-[#080C17]/75 p-2.5">
-                      <span className="font-semibold text-[#A5C4FF]">Mind &amp; Relationships: </span>
-                      <span className="text-[#CFC9BC]">
+                    <div className="rounded-lg border border-white/10 bg-black/85 p-2.5">
+                      <span className="font-semibold text-[#C084FC]">Mind &amp; Relationships: </span>
+                      <span className="text-[#CBD2E0]">
                         {deduction.currentScenario.relationshipsAndMind}
                       </span>
                     </div>
                   </div>
-                  <p className="mt-2.5 text-[#E5C158]">
+                  <p className="mt-2.5 text-[#67E8F9]">
                     <strong>What to do next:</strong>{' '}
-                    <span className="text-[#F4F1EA]">
+                    <span className="text-white">
                       {deduction.currentScenario.nextStep}
                     </span>
                   </p>
@@ -860,23 +925,23 @@ export default function App() {
 
                 {/* Superpowers, Watch-outs & Dominant Houses */}
                 <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-                  <div className="rounded-xl bg-white/[0.03] p-3.5 text-xs">
-                    <p className="font-semibold text-emerald-300">Natural Strengths</p>
-                    <ul className="mt-2 space-y-1.5 text-[#CFC9BC]">
+                  <div className="rounded-lg border border-white/10 bg-black/75 p-3.5 text-xs">
+                    <p className="font-semibold text-cyan-300">Natural Strengths</p>
+                    <ul className="mt-2 space-y-1.5 text-[#CBD2E0]">
                       {deduction.superpowers.map((s, idx) => (
                         <li key={idx} className="flex gap-2">
-                          <span className="text-emerald-400">•</span>
+                          <span className="text-cyan-400">•</span>
                           <span>{s}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
-                  <div className="rounded-xl bg-white/[0.03] p-3.5 text-xs">
-                    <p className="font-semibold text-amber-300">Friction &amp; Watch-Outs</p>
-                    <ul className="mt-2 space-y-1.5 text-[#CFC9BC]">
+                  <div className="rounded-lg border border-white/10 bg-black/75 p-3.5 text-xs">
+                    <p className="font-semibold text-pink-300">Friction &amp; Watch-Outs</p>
+                    <ul className="mt-2 space-y-1.5 text-[#CBD2E0]">
                       {deduction.watchOuts.map((w, idx) => (
                         <li key={idx} className="flex gap-2">
-                          <span className="text-amber-400">•</span>
+                          <span className="text-pink-400">•</span>
                           <span>{w}</span>
                         </li>
                       ))}
@@ -884,23 +949,23 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="mt-3 rounded-xl bg-white/[0.02] px-3.5 py-2.5 text-xs text-[#A8B0C2]">
-                  <strong className="text-[#F4F1EA]">Main Life Focuses: </strong>
+                <div className="mt-3 rounded-lg border border-white/10 bg-black/65 px-3.5 py-2.5 text-xs text-[#A3ACBE]">
+                  <strong className="text-white">Main Life Focuses: </strong>
                   {deduction.dominantAreas.join(' · ')}
                 </div>
               </div>
 
               {/* Daily & Monthly Predictions */}
-              <div className="celestial-glass rounded-2xl p-5">
+              <div className="celestial-glass rounded-xl p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="font-editorial text-xl font-semibold text-[#F4F1EA]">
+                    <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
                       Daily &amp; Monthly Predictions
                     </h3>
-                    <p className="mt-0.5 text-xs text-[#A8B0C2]">
-                      Tara Bala: <strong className="text-[#E5C158]">{dailySnapshot.taraBala.name}</strong> · Moon in{' '}
-                      <strong className="text-[#F4F1EA]">{dailySnapshot.moonTransitSign.split(' ')[0]}</strong> (H{dailySnapshot.moonHouseFromMoon} from Moon) ·{' '}
-                      <span className="font-data text-[#A5C4FF]">{monthlySnapshot.upcomingPeaks.length} peaks / 30d</span>
+                    <p className="mt-1 text-xs text-[#A3ACBE]">
+                      Tara Bala: <strong className="text-[#67E8F9]">{dailySnapshot.taraBala.name}</strong> · Moon in{' '}
+                      <strong className="text-white">{dailySnapshot.moonTransitSign.split(' ')[0]}</strong> (H{dailySnapshot.moonHouseFromMoon} from Moon) ·{' '}
+                      <span className="font-data text-[#C084FC]">{monthlySnapshot.upcomingPeaks.length} peaks / 30d</span>
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -908,7 +973,7 @@ export default function App() {
                       type="button"
                       onClick={() => handleRunForecast('daily')}
                       disabled={loadingOracle}
-                      className="min-h-[40px] cursor-pointer rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-3.5 text-xs font-semibold text-[#E5C158] transition-colors hover:bg-[#D4AF37]/20 disabled:opacity-50"
+                      className="min-h-[40px] cursor-pointer rounded-lg border border-white/25 bg-black px-3.5 font-display text-[11px] font-semibold tracking-wider text-white uppercase transition-colors hover:border-cyan-400 hover:text-cyan-300 disabled:opacity-50"
                     >
                       Daily Prediction
                     </button>
@@ -916,22 +981,22 @@ export default function App() {
                       type="button"
                       onClick={() => handleRunForecast('monthly')}
                       disabled={loadingOracle}
-                      className="min-h-[40px] cursor-pointer rounded-xl bg-[#D4AF37] px-3.5 text-xs font-semibold text-[#070A12] transition-colors hover:bg-[#E5C158] disabled:opacity-50"
+                      className="min-h-[40px] cursor-pointer rounded-lg bg-white px-3.5 font-display text-[11px] font-bold tracking-wider text-black uppercase transition-colors hover:bg-cyan-300 disabled:opacity-50"
                     >
-                      Monthly Prediction (30d)
+                      Monthly (30d)
                     </button>
                   </div>
                 </div>
 
                 {forecastReading && (
-                  <div className="mt-4 rounded-xl border border-[#D4AF37]/30 bg-[#080C17]/85 p-4">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                  <div className="mt-4 rounded-lg border border-cyan-400/35 bg-black/90 p-4">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
                       <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-[#E5C158]" />
-                        <span className="text-xs font-semibold text-[#E5C158] uppercase">
+                        <Sparkles className="h-4 w-4 text-[#67E8F9]" />
+                        <span className="font-data text-xs font-semibold text-[#67E8F9] uppercase">
                           {forecastReading.horizon === 'daily' ? 'Daily Forecast' : '30-Day Monthly Forecast'}
                         </span>
-                        <span className="font-data rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-[#CFC9BC]">
+                        <span className="font-data rounded-md bg-white/10 px-2 py-0.5 text-[10px] text-[#CBD2E0]">
                           {forecastReading.res.modelUsed}
                         </span>
                       </div>
@@ -943,7 +1008,7 @@ export default function App() {
                             forecastReading.res,
                           )
                         }
-                        className="cursor-pointer rounded-lg border border-[#D4AF37]/40 px-2.5 py-1 text-[11px] text-[#E5C158] hover:bg-[#D4AF37]/15"
+                        className="cursor-pointer rounded-lg border border-white/25 px-2.5 py-1 text-[11px] text-white hover:border-cyan-400 hover:text-cyan-300"
                       >
                         Save to Journal
                       </button>
@@ -955,21 +1020,21 @@ export default function App() {
 
               {/* AI Natal Reading Panel (if generated) */}
               {natalReading && (
-                <div className="celestial-glass-gold rounded-2xl p-5">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <div className="celestial-glass-gold rounded-xl p-5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
                     <div className="flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-[#E5C158]" />
-                      <h3 className="font-editorial text-xl font-semibold text-[#F4F1EA]">
+                      <Sparkles className="h-4 w-4 text-[#67E8F9]" />
+                      <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
                         Oracle Natal Interpretation
                       </h3>
-                      <span className="font-data rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] text-[#E5C158]">
+                      <span className="font-data rounded-md bg-white/10 px-2.5 py-0.5 text-[10px] text-[#67E8F9]">
                         {natalReading.modelUsed}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleSaveReadingToJournal('natal', natalReading)}
-                      className="min-h-[36px] cursor-pointer rounded-lg border border-[#D4AF37]/40 px-3 text-xs font-medium text-[#E5C158] hover:bg-[#D4AF37]/15"
+                      className="min-h-[36px] cursor-pointer rounded-lg border border-white/25 px-3 text-xs font-medium text-white hover:border-cyan-400 hover:text-cyan-300"
                     >
                       Save to Journal
                     </button>
@@ -979,14 +1044,14 @@ export default function App() {
               )}
 
               {/* Planetary Positions Ephemeris Table */}
-              <div className="celestial-glass rounded-2xl p-5">
+              <div className="celestial-glass rounded-xl p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-editorial text-xl font-semibold text-[#F4F1EA]">
+                  <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
                     Planetary Ephemeris
                   </h3>
                   <div className="flex flex-wrap items-center gap-3">
                     {tradition === 'western' && (
-                      <div className="flex rounded-lg border border-white/10 bg-[#070A12]/70 p-0.5 text-[11px]">
+                      <div className="flex rounded-lg border border-white/15 bg-black p-0.5 text-[11px]">
                         {(['whole-sign', 'placidus'] as const).map((hs) => (
                           <button
                             key={hs}
@@ -994,8 +1059,8 @@ export default function App() {
                             onClick={() => setWesternHouseSystem(hs)}
                             className={`cursor-pointer rounded-md px-2 py-1 capitalize ${
                               westernHouseSystem === hs
-                                ? 'bg-[#1D2744] text-[#E5C158]'
-                                : 'text-[#8E96AA] hover:text-[#F4F1EA]'
+                                ? 'bg-white text-black font-semibold'
+                                : 'text-[#9BA3B8] hover:text-white'
                             }`}
                           >
                             {hs === 'whole-sign' ? 'Whole Sign' : 'Placidus'}
@@ -1003,7 +1068,7 @@ export default function App() {
                         ))}
                       </div>
                     )}
-                    <div className="flex gap-2 text-[11px] text-[#A8B0C2]">
+                    <div className="font-data flex gap-2 text-[11px] text-[#A3ACBE]">
                       <span>Fire {chart.elementBalance.Fire}</span>
                       <span>·</span>
                       <span>Earth {chart.elementBalance.Earth}</span>
@@ -1018,7 +1083,7 @@ export default function App() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
-                      <tr className="border-b border-white/10 text-[11px] text-[#8E96AA] uppercase">
+                      <tr className="border-b border-white/15 font-data text-[10px] text-[#9BA3B8] uppercase">
                         <th className="py-2 pr-3">Body</th>
                         <th className="py-2 pr-3">Sign</th>
                         <th className="py-2 pr-3">Degree</th>
@@ -1027,7 +1092,7 @@ export default function App() {
                         <th className="py-2">Motion</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5">
+                    <tbody className="divide-y divide-white/10">
                       {chart.planets.map((p) => {
                         const isSelected = selectedPlanet?.planet === p.planet;
                         return (
@@ -1037,24 +1102,24 @@ export default function App() {
                               setSelectedPlanet(isSelected ? null : p)
                             }
                             className={`cursor-pointer transition-colors ${
-                              isSelected ? 'bg-[#D4AF37]/12' : 'hover:bg-white/5'
+                              isSelected ? 'bg-cyan-500/15' : 'hover:bg-white/5'
                             }`}
                           >
-                            <td className="py-2.5 pr-3 font-medium text-[#F4F1EA]">
-                              <span className="mr-2 text-[#E5C158]">{p.symbol}</span>
+                            <td className="py-2.5 pr-3 font-medium text-white">
+                              <span className="mr-2 text-[#67E8F9]">{p.symbol}</span>
                               {p.planet}
                             </td>
-                            <td className="py-2.5 pr-3 text-[#CFC9BC]">
+                            <td className="py-2.5 pr-3 text-[#CBD2E0]">
                               {tradition === 'western'
                                 ? p.tropicalSign
                                 : `${p.siderealSign} (${p.vedicSignName})`}
                             </td>
-                            <td className="font-data py-2.5 pr-3 text-[#A8B0C2]">
+                            <td className="font-data py-2.5 pr-3 text-[#A3ACBE]">
                               {formatDegree(
                                 tradition === 'western' ? p.tropicalDegree : p.siderealDegree,
                               )}
                             </td>
-                            <td className="font-data py-2.5 pr-3 text-[#CFC9BC]">
+                            <td className="font-data py-2.5 pr-3 text-[#CBD2E0]">
                               {(() => {
                                 const h =
                                   tradition === 'western'
@@ -1065,7 +1130,7 @@ export default function App() {
                                 return (
                                   <span title={HOUSE_PLAIN_NAMES[h]}>
                                     H{h}{' '}
-                                    <span className="font-sans text-[10px] text-[#8E96AA]">
+                                    <span className="font-sans text-[10px] text-[#9BA3B8]">
                                       ({HOUSE_PLAIN_NAMES[h].split(',')[0]})
                                     </span>
                                   </span>
@@ -1073,21 +1138,21 @@ export default function App() {
                               })()}
                             </td>
                             {tradition === 'vedic' && (
-                              <td className="py-2.5 pr-3 text-[#A5C4FF]">
+                              <td className="py-2.5 pr-3 text-[#C084FC]">
                                 {p.nakshatra} P{p.nakshatraPada}
                               </td>
                             )}
                             <td className="py-2.5">
                               <div className="flex flex-wrap items-center gap-1">
                                 {p.retrograde ? (
-                                  <span className="rounded bg-rose-500/15 px-1.5 py-0.5 font-data text-[10px] text-rose-300">
+                                  <span className="rounded bg-pink-500/15 px-1.5 py-0.5 font-data text-[10px] text-pink-300">
                                     Rx
                                   </span>
                                 ) : (
-                                  <span className="text-[11px] text-emerald-400/80">Direct</span>
+                                  <span className="text-[11px] text-cyan-300">Direct</span>
                                 )}
                                 {p.dignity !== 'Neutral' && (
-                                  <span className="rounded bg-[#D4AF37]/15 px-1.5 py-0.5 text-[10px] text-[#E5C158]">
+                                  <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-[10px] text-purple-200">
                                     {p.dignity}
                                   </span>
                                 )}
@@ -1108,32 +1173,32 @@ export default function App() {
 
               {/* Natal Aspects & Active Transits */}
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="celestial-glass rounded-2xl p-5">
-                  <h3 className="font-editorial mb-3 text-lg font-semibold text-[#F4F1EA]">
+                <div className="celestial-glass rounded-xl p-5">
+                  <h3 className="font-display mb-3 text-sm font-semibold tracking-wider text-white uppercase">
                     Key Natal Aspects
                   </h3>
                   <div className="space-y-2 text-xs">
                     {chart.aspects.slice(0, 6).map((a, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2"
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-black/75 px-3 py-2"
                       >
-                        <span className="text-[#F4F1EA]">
-                          {a.planetA} <span className="text-[#E5C158]">{a.aspectName}</span>{' '}
+                        <span className="text-white">
+                          {a.planetA} <span className="text-[#67E8F9]">{a.aspectName}</span>{' '}
                           {a.planetB}
                         </span>
-                        <span className="font-data text-[11px] text-[#8E96AA]">{a.orb}°</span>
+                        <span className="font-data text-[11px] text-[#9BA3B8]">{a.orb}°</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="celestial-glass rounded-2xl p-5">
+                <div className="celestial-glass rounded-xl p-5">
                   <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-editorial text-lg font-semibold text-[#F4F1EA]">
-                      Upcoming 90-Day Exact Peaks
+                    <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
+                      Upcoming 90-Day Peaks
                     </h3>
-                    <span className="font-data text-[10px] text-[#E5C158]">
+                    <span className="font-data text-[10px] text-[#C084FC]">
                       Age {chart.annualProfection.age} · H{chart.annualProfection.house} ({chart.annualProfection.timeLord})
                     </span>
                   </div>
@@ -1142,17 +1207,17 @@ export default function App() {
                       chart.upcomingTransits.slice(0, 6).map((u, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2"
+                          className="flex items-center justify-between rounded-lg border border-white/10 bg-black/75 px-3 py-2"
                         >
-                          <span className="text-[#CFC9BC]">
-                            <strong className="font-data text-[#E5C158]">{u.peakDate}</strong> ·{' '}
+                          <span className="text-[#CBD2E0]">
+                            <strong className="font-data text-[#67E8F9]">{u.peakDate}</strong> ·{' '}
                             {u.transitPlanet} {u.aspectName.toLowerCase()} {u.natalPlanet}
                           </span>
-                          <span className="font-data text-[11px] text-[#8E96AA]">{u.exactOrb}°</span>
+                          <span className="font-data text-[11px] text-[#9BA3B8]">{u.exactOrb}°</span>
                         </div>
                       ))
                     ) : (
-                      <p className="text-[#8E96AA]">
+                      <p className="text-[#9BA3B8]">
                         No exact major hits (&le; 1.0°) in the next 90 days.
                       </p>
                     )}
@@ -1177,18 +1242,18 @@ export default function App() {
         {activeTab === 'tarot' && (
           <div className="space-y-6">
             {/* Controls Bar */}
-            <div className="celestial-glass rounded-2xl p-5">
+            <div className="celestial-glass rounded-xl p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
                 <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="spread-select">
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="spread-select">
                       Spread Architecture
                     </label>
                     <select
                       id="spread-select"
                       value={spreadType}
                       onChange={(e) => handleDrawSpread(e.target.value as SpreadType)}
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-sm text-[#F4F1EA] focus:border-[#D4AF37] focus:outline-none"
+                      className="mt-1 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
                     >
                       {Object.values(SPREAD_DEFINITIONS).map((sp) => (
                         <option key={sp.id} value={sp.id}>
@@ -1199,7 +1264,7 @@ export default function App() {
                   </div>
 
                   <div className="sm:col-span-2">
-                    <label className="block text-[11px] font-medium text-[#A8B0C2]" htmlFor="tarot-question">
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="tarot-question">
                       Intention or Question (optional)
                     </label>
                     <input
@@ -1208,18 +1273,18 @@ export default function App() {
                       value={question}
                       onChange={(e) => setQuestion(e.target.value)}
                       placeholder="e.g., What should I prioritize over the next 3 months?"
-                      className="mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                      className="mt-1 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 text-xs text-[#CFC9BC]">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-white/20 bg-black px-3 text-xs text-[#CBD2E0]">
                     <input
                       type="checkbox"
                       checked={allowReversals}
                       onChange={(e) => setAllowReversals(e.target.checked)}
-                      className="accent-[#D4AF37]"
+                      className="accent-[#22D3EE]"
                     />
                     Reversals
                   </label>
@@ -1227,7 +1292,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => handleDrawSpread(spreadType)}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-4 text-xs font-semibold text-[#E5C158] transition-colors hover:bg-[#D4AF37]/20"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-white/25 bg-black px-4 font-display text-[11px] font-semibold tracking-wider text-white uppercase transition-colors hover:border-cyan-400 hover:text-cyan-300"
                   >
                     <Shuffle className="h-4 w-4" />
                     Shuffle &amp; Draw
@@ -1238,7 +1303,7 @@ export default function App() {
                     onClick={() =>
                       setRevealedIndices(new Set(drawnCards.map((_, i) => i)))
                     }
-                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3.5 text-xs text-[#CFC9BC] hover:bg-white/5"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-white/20 px-3.5 text-xs text-[#CBD2E0] hover:bg-white/10 hover:text-white"
                   >
                     <Eye className="h-4 w-4" />
                     Reveal All
@@ -1248,7 +1313,7 @@ export default function App() {
                     type="button"
                     onClick={handleRunTarotReading}
                     disabled={loadingOracle}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-xs font-semibold text-[#070A12] transition-colors hover:bg-[#E5C158] disabled:opacity-50"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-white px-5 font-display text-[11px] font-bold tracking-wider text-black uppercase transition-colors hover:bg-cyan-300 disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4" />
                     {loadingOracle ? 'Interpreting...' : 'Interpret with AI'}
@@ -1258,12 +1323,12 @@ export default function App() {
             </div>
 
             {/* Spread Cards Grid */}
-            <div className="celestial-glass rounded-2xl p-6">
+            <div className="celestial-glass rounded-xl p-6">
               <div className="mb-5 text-center">
-                <h2 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+                <h2 className="font-display text-xl font-semibold tracking-wider text-white uppercase">
                   {SPREAD_DEFINITIONS[spreadType].name}
                 </h2>
-                <p className="text-xs text-[#8E96AA]">
+                <p className="text-xs text-[#9BA3B8]">
                   {SPREAD_DEFINITIONS[spreadType].subtitle} — Click any unflipped card to reveal, or click a revealed card to inspect correspondences.
                 </p>
               </div>
@@ -1288,14 +1353,14 @@ export default function App() {
 
             {/* AI Tarot Reading Output */}
             {tarotReading && (
-              <div className="celestial-glass-gold rounded-2xl p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div className="celestial-glass-gold rounded-xl p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/15 pb-3">
                   <div className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[#E5C158]" />
-                    <h3 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+                    <Sparkles className="h-4 w-4 text-[#67E8F9]" />
+                    <h3 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                       Tarot Oracle Reading
                     </h3>
-                    <span className="font-data rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] text-[#E5C158]">
+                    <span className="font-data rounded-md bg-white/10 px-2.5 py-0.5 text-[10px] text-[#67E8F9]">
                       {tarotReading.modelUsed}
                     </span>
                   </div>
@@ -1303,14 +1368,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => handleSaveReadingToJournal('tarot', tarotReading)}
-                      className="min-h-[38px] cursor-pointer rounded-xl border border-[#D4AF37]/40 px-3.5 text-xs font-medium text-[#E5C158] hover:bg-[#D4AF37]/15"
+                      className="min-h-[38px] cursor-pointer rounded-lg border border-white/25 px-3.5 text-xs font-medium text-white hover:border-cyan-400 hover:text-cyan-300"
                     >
                       Save to Journal
                     </button>
                     <button
                       type="button"
                       onClick={() => setActiveTab('synthesis')}
-                      className="min-h-[38px] cursor-pointer rounded-xl bg-[#D4AF37] px-3.5 text-xs font-semibold text-[#070A12] hover:bg-[#E5C158]"
+                      className="min-h-[38px] cursor-pointer rounded-lg bg-white px-3.5 font-display text-[11px] font-bold tracking-wider text-black uppercase hover:bg-cyan-300"
                     >
                       Link with Birth Chart →
                     </button>
@@ -1327,22 +1392,22 @@ export default function App() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Context Column */}
             <section className="space-y-5 lg:col-span-5">
-              <div className="celestial-glass rounded-2xl p-5">
-                <h2 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+              <div className="celestial-glass rounded-xl p-5">
+                <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                   Synthesis Context
                 </h2>
-                <p className="mt-1 text-xs text-[#8E96AA]">
+                <p className="mt-1 text-xs text-[#9BA3B8]">
                   Bridges your live {tradition === 'western' ? 'Western' : 'Vedic'} natal chart, active sky transits, and drawn Tarot archetypes.
                 </p>
 
-                <div className="mt-4 rounded-xl border border-white/10 bg-[#080C17]/80 p-3.5 text-xs">
+                <div className="mt-4 rounded-lg border border-white/15 bg-black/85 p-3.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[#E5C158]">{birthInput.name}</span>
-                    <span className="font-data text-[11px] text-[#8E96AA]">
+                    <span className="font-semibold text-[#67E8F9]">{birthInput.name}</span>
+                    <span className="font-data text-[11px] text-[#9BA3B8]">
                       {birthInput.date} · {birthInput.city}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-[#CFC9BC]">
+                  <p className="mt-1.5 text-[#CBD2E0]">
                     ☉ {tradition === 'western' ? sun.tropicalSign : sun.siderealSign} · ☽{' '}
                     {tradition === 'western' ? moon.tropicalSign : moon.siderealSign} · ↑{' '}
                     {tradition === 'western'
@@ -1354,7 +1419,7 @@ export default function App() {
                 {/* Active Spread Summary */}
                 <div className="mt-4 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-[#C7BFA8]">
+                    <span className="text-xs font-medium text-[#C7CDD8]">
                       Active Spread ({SPREAD_DEFINITIONS[spreadType].name})
                     </span>
                     <button
@@ -1365,7 +1430,7 @@ export default function App() {
                         setDrawnCards(next);
                         setRevealedIndices(new Set([0, 1, 2]));
                       }}
-                      className="flex cursor-pointer items-center gap-1 text-xs text-[#E5C158] hover:underline"
+                      className="flex cursor-pointer items-center gap-1 text-xs text-[#67E8F9] hover:underline"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Quick 3-Card Redraw
@@ -1375,15 +1440,15 @@ export default function App() {
                     {drawnCards.map((d, i) => (
                       <div
                         key={i}
-                        className="flex items-center justify-between rounded-lg bg-white/5 px-3 py-2 text-xs"
+                        className="flex items-center justify-between rounded-lg border border-white/10 bg-black/75 px-3 py-2 text-xs"
                       >
                         <div>
-                          <span className="font-medium text-[#F4F1EA]">{d.card.name}</span>
-                          <span className="ml-2 text-[11px] text-[#8E96AA]">
+                          <span className="font-medium text-white">{d.card.name}</span>
+                          <span className="ml-2 text-[11px] text-[#9BA3B8]">
                             ({d.positionName})
                           </span>
                         </div>
-                        <span className="font-data text-[11px] text-[#E5C158]">
+                        <span className="font-data text-[11px] text-[#C084FC]">
                           {d.card.astrology} {d.reversed ? '· Rx' : ''}
                         </span>
                       </div>
@@ -1392,21 +1457,21 @@ export default function App() {
                 </div>
 
                 {/* Live Resonances */}
-                <div className="mt-4 rounded-xl border border-[#D4AF37]/25 bg-[#D4AF37]/5 p-3.5">
-                  <p className="text-xs font-semibold text-[#E5C158]">
+                <div className="mt-4 rounded-lg border border-cyan-400/30 bg-cyan-500/10 p-3.5">
+                  <p className="font-data text-xs font-semibold text-[#67E8F9] uppercase">
                     Detected Astro-Tarot Resonances ({liveResonances.length})
                   </p>
                   {liveResonances.length > 0 ? (
-                    <ul className="mt-2 space-y-1.5 text-xs text-[#CFC9BC]">
+                    <ul className="mt-2 space-y-1.5 text-xs text-[#CBD2E0]">
                       {liveResonances.map((r, i) => (
                         <li key={i} className="flex gap-2">
-                          <span className="text-[#D4AF37]">•</span>
+                          <span className="text-[#22D3EE]">•</span>
                           <span>{r}</span>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="mt-1.5 text-xs text-[#8E96AA]">
+                    <p className="mt-1.5 text-xs text-[#9BA3B8]">
                       No direct sign/planet matches in this draw—the AI will interpret elemental &amp; house polarity instead.
                     </p>
                   )}
@@ -1418,33 +1483,29 @@ export default function App() {
                     value={question}
                     onChange={(e) => setQuestion(e.target.value)}
                     placeholder="Optional synthesis focus (e.g., career move, 2027 goals)..."
-                    className="min-h-[44px] w-full rounded-xl border border-white/15 bg-[#090E1B] px-3 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                    className="min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                   />
-                  <button
-                    type="button"
-                    onClick={handleRunSynthesis}
+                  <IridescentSplitCta
+                    label={loadingOracle ? 'Weaving...' : 'Generate Synthesis'}
+                    hoverLabel="Run Astro-Tarot"
                     disabled={loadingOracle}
-                    className="flex min-h-[46px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-5 text-sm font-semibold text-[#070A12] transition-colors hover:bg-[#E5C158] disabled:opacity-50"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {loadingOracle
-                      ? 'Weaving Chart & Tarot...'
-                      : 'Generate AI Astro-Tarot Synthesis'}
-                  </button>
+                    onClick={handleRunSynthesis}
+                    className="w-full justify-between"
+                  />
                 </div>
               </div>
             </section>
 
             {/* Right Synthesis Reading + Interactive Follow-up Chat */}
             <section className="space-y-5 lg:col-span-7">
-              <div className="celestial-glass-gold rounded-2xl p-6">
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+              <div className="celestial-glass-gold rounded-xl p-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
                   <div>
-                    <h2 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+                    <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                       Unified Observatory Reading
                     </h2>
                     {synthesisReading && (
-                      <span className="font-data text-[11px] text-[#E5C158]">
+                      <span className="font-data text-[11px] text-[#67E8F9]">
                         Powered by {synthesisReading.modelUsed}
                       </span>
                     )}
@@ -1455,7 +1516,7 @@ export default function App() {
                       onClick={() =>
                         handleSaveReadingToJournal('synthesis', synthesisReading)
                       }
-                      className="min-h-[38px] cursor-pointer rounded-xl border border-[#D4AF37]/40 px-3.5 text-xs font-medium text-[#E5C158] hover:bg-[#D4AF37]/15"
+                      className="min-h-[38px] cursor-pointer rounded-lg border border-white/25 px-3.5 text-xs font-medium text-white hover:border-cyan-400 hover:text-cyan-300"
                     >
                       Save to Journal
                     </button>
@@ -1466,19 +1527,19 @@ export default function App() {
                   <MarkdownRenderer content={synthesisReading.content} />
                 ) : (
                   <div className="py-12 text-center">
-                    <Sparkles className="mx-auto h-8 w-8 text-[#D4AF37]/60" />
-                    <p className="mt-3 text-sm text-[#CFC9BC]">
-                      Click <strong>Generate AI Astro-Tarot Synthesis</strong> to weave your natal chart, live transits, and Tarot spread into one coherent reading.
+                    <AstroidEmblem className="mx-auto h-10 w-10 text-[#67E8F9]/75" />
+                    <p className="mt-3 text-sm text-[#CBD2E0]">
+                      Click <strong>Generate Synthesis</strong> to weave your natal chart, live transits, and Tarot spread into one coherent reading.
                     </p>
                   </div>
                 )}
               </div>
 
               {/* Follow-up Oracle Dialogue */}
-              <div className="celestial-glass rounded-2xl p-5">
+              <div className="celestial-glass rounded-xl p-5">
                 <div className="mb-3 flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-[#E5C158]" />
-                  <h3 className="font-editorial text-lg font-semibold text-[#F4F1EA]">
+                  <MessageSquare className="h-4 w-4 text-[#67E8F9]" />
+                  <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
                     Ask the Oracle Follow-Up Questions
                   </h3>
                 </div>
@@ -1488,13 +1549,13 @@ export default function App() {
                     {chatHistory.map((msg, i) => (
                       <div
                         key={i}
-                        className={`rounded-xl p-3.5 text-xs ${
+                        className={`rounded-lg p-3.5 text-xs ${
                           msg.role === 'user'
-                            ? 'ml-8 border border-[#D4AF37]/30 bg-[#D4AF37]/10 text-[#F4F1EA]'
-                            : 'mr-4 border border-white/10 bg-[#080C17]/80'
+                            ? 'ml-8 border border-cyan-400/35 bg-cyan-500/10 text-white'
+                            : 'mr-4 border border-white/15 bg-black/85'
                         }`}
                       >
-                        <p className="mb-1 text-[10px] font-semibold tracking-wider text-[#E5C158] uppercase">
+                        <p className="mb-1 font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
                           {msg.role === 'user' ? birthInput.name : 'Astrum Oracle'}
                         </p>
                         {msg.role === 'assistant' ? (
@@ -1516,13 +1577,13 @@ export default function App() {
                       if (e.key === 'Enter') handleSendChat();
                     }}
                     placeholder="Ask about a specific card, natal aspect, transit, or timing..."
-                    className="min-h-[44px] flex-1 rounded-xl border border-white/15 bg-[#090E1B] px-3.5 text-sm text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                    className="min-h-[44px] flex-1 rounded-lg border border-white/20 bg-black px-3.5 text-sm text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={handleSendChat}
                     disabled={loadingChat || !chatPrompt.trim()}
-                    className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-[#D4AF37] px-4 text-xs font-semibold text-[#070A12] hover:bg-[#E5C158] disabled:opacity-50"
+                    className="flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-white px-4 font-display text-[11px] font-bold tracking-wider text-black uppercase hover:bg-cyan-300 disabled:opacity-50"
                   >
                     <Send className="h-4 w-4" />
                     {loadingChat ? '...' : 'Ask'}
@@ -1536,12 +1597,12 @@ export default function App() {
         {/* ==================== TAB 4: READING JOURNAL ==================== */}
         {activeTab === 'journal' && (
           <div className="space-y-5">
-            <div className="celestial-glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5">
+            <div className="celestial-glass flex flex-wrap items-center justify-between gap-3 rounded-xl p-5">
               <div>
-                <h2 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+                <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                   Celestial Reading Journal
                 </h2>
-                <p className="text-xs text-[#8E96AA]">
+                <p className="text-xs text-[#9BA3B8]">
                   Stored locally in your browser with personal reflection notes.
                 </p>
               </div>
@@ -1553,8 +1614,8 @@ export default function App() {
                     onClick={() => setJournalFilter(f)}
                     className={`min-h-[38px] cursor-pointer rounded-lg px-3 text-xs font-medium capitalize ${
                       journalFilter === f
-                        ? 'bg-[#D4AF37] text-[#070A12] font-semibold'
-                        : 'border border-white/15 text-[#CFC9BC] hover:bg-white/5'
+                        ? 'bg-white text-black font-semibold'
+                        : 'border border-white/20 text-[#CBD2E0] hover:bg-white/10 hover:text-white'
                     }`}
                   >
                     {f}
@@ -1564,7 +1625,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleExportJournal}
-                    className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-[#D4AF37]/40 px-3 text-xs font-medium text-[#E5C158] hover:bg-[#D4AF37]/10"
+                    className="flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg border border-white/25 px-3 text-xs font-medium text-[#67E8F9] hover:border-cyan-400 hover:bg-cyan-500/10"
                   >
                     <Download className="h-3.5 w-3.5" />
                     Export JSON
@@ -1574,27 +1635,27 @@ export default function App() {
             </div>
 
             {filteredJournal.length === 0 ? (
-              <div className="celestial-glass rounded-2xl p-12 text-center">
-                <BookOpen className="mx-auto h-8 w-8 text-[#D4AF37]/60" />
-                <p className="mt-3 text-sm text-[#CFC9BC]">
+              <div className="celestial-glass rounded-xl p-12 text-center">
+                <BookOpen className="mx-auto h-8 w-8 text-[#67E8F9]/60" />
+                <p className="mt-3 text-sm text-[#CBD2E0]">
                   No saved readings yet. Generate a Natal, Tarot, or Synthesis reading and click <strong>Save to Journal</strong>.
                 </p>
               </div>
             ) : (
               <div className="space-y-4">
                 {filteredJournal.map((entry) => (
-                  <article key={entry.id} className="celestial-glass rounded-2xl p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
+                  <article key={entry.id} className="celestial-glass rounded-xl p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/15 pb-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#E5C158] uppercase">
+                          <span className="font-data rounded-md border border-cyan-400/40 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#67E8F9] uppercase">
                             {entry.mode} · {entry.tradition}
                           </span>
-                          <span className="font-data text-[11px] text-[#8E96AA]">
+                          <span className="font-data text-[11px] text-[#9BA3B8]">
                             {new Date(entry.createdAt).toLocaleString()}
                           </span>
                         </div>
-                        <h3 className="font-editorial mt-1.5 text-xl font-semibold text-[#F4F1EA]">
+                        <h3 className="font-display mt-1.5 text-base font-semibold tracking-wider text-white uppercase">
                           {entry.title}
                         </h3>
                       </div>
@@ -1605,7 +1666,7 @@ export default function App() {
                           setJournal(next);
                           saveJournal(next);
                         }}
-                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#8E96AA] hover:bg-rose-500/15 hover:text-rose-300"
+                        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#9BA3B8] hover:bg-rose-500/15 hover:text-rose-300"
                         aria-label="Delete journal entry"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -1617,9 +1678,9 @@ export default function App() {
                         {entry.cards.map((c, idx) => (
                           <span
                             key={idx}
-                            className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-[#CFC9BC]"
+                            className="rounded-md border border-white/15 bg-black/80 px-2.5 py-1 text-[11px] text-[#CBD2E0]"
                           >
-                            {c.positionName}: <strong>{c.name}</strong>
+                            {c.positionName}: <strong className="text-white">{c.name}</strong>
                             {c.reversed ? ' (Rx)' : ''}
                           </span>
                         ))}
@@ -1630,8 +1691,8 @@ export default function App() {
                       <MarkdownRenderer content={entry.reading} />
                     </div>
 
-                    <div className="mt-4 border-t border-white/10 pt-3">
-                      <label className="block text-[11px] font-medium text-[#A8B0C2]">
+                    <div className="mt-4 border-t border-white/15 pt-3">
+                      <label className="block text-[11px] font-medium text-[#A3ACBE]">
                         Personal Reflection Notes
                       </label>
                       <textarea
@@ -1645,7 +1706,7 @@ export default function App() {
                           saveJournal(next);
                         }}
                         placeholder="Record synchronicities, outcomes, or thoughts..."
-                        className="mt-1.5 w-full rounded-xl border border-white/10 bg-[#080C17] p-2.5 text-xs text-[#F4F1EA] placeholder:text-slate-500 focus:border-[#D4AF37] focus:outline-none"
+                        className="mt-1.5 w-full rounded-lg border border-white/15 bg-black p-2.5 text-xs text-white placeholder:text-slate-500 focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
                   </article>
@@ -1656,22 +1717,48 @@ export default function App() {
         )}
       </main>
 
+      {/* Iridescent.AI-Inspired Spec Footer */}
+      <footer className="relative z-10 mt-14 border-t border-white/15 bg-black/65">
+        <div className="overflow-hidden border-b border-white/10 py-3">
+          <div className="marquee-track font-display text-lg font-bold tracking-[0.22em] text-white/25 uppercase sm:text-2xl">
+            <span className="px-8">DIVINATION EVOLVED · COSMIC SYNTHESIS EVOLVED ·</span>
+            <span aria-hidden="true" className="px-8">DIVINATION EVOLVED · COSMIC SYNTHESIS EVOLVED ·</span>
+          </div>
+        </div>
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-end gap-6 px-4 py-8 sm:grid-cols-2 sm:px-6">
+          <p className="font-data max-w-md text-xs leading-relaxed text-[#A3ACBE]">
+            Astrum Oracle pairs JPL/VSOP87 ephemeris precision with Parashari &amp; Tajika Jyotish timing and a 78-card Tarot archetype layer, distilled into plain-English daily decisions.
+          </p>
+          <div className="flex flex-col items-start sm:items-end">
+            <span className="font-display text-xs tracking-[0.24em] text-[#67E8F9] uppercase">
+              OBSERVATORY
+            </span>
+            <span className="font-display iridescent-text-gradient text-2xl font-extrabold tracking-[0.12em] uppercase sm:text-3xl">
+              ONLINE · LIVE
+            </span>
+            <span className="font-data mt-1 text-[11px] text-[#9BA3B8]">
+              {birthInput.city} · {birthInput.latitude.toFixed(2)}°N, {birthInput.longitude.toFixed(2)}°E
+            </span>
+          </div>
+        </div>
+      </footer>
+
       {/* Card Detail Inspection Modal */}
       {inspectedCard && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
         >
-          <div className="celestial-glass-gold w-full max-w-md rounded-2xl p-6">
-            <div className="flex items-start justify-between border-b border-white/10 pb-3">
+          <div className="celestial-glass-gold w-full max-w-md rounded-xl p-6">
+            <div className="flex items-start justify-between border-b border-white/15 pb-3">
               <div>
-                <p className="text-[11px] font-medium text-[#D4AF37] uppercase">
+                <p className="font-data text-[10px] font-medium text-[#67E8F9] uppercase">
                   {inspectedCard.positionName} · {inspectedCard.card.arcana} Arcana
                 </p>
-                <h3 className="font-editorial text-2xl font-semibold text-[#F4F1EA]">
+                <h3 className="font-display mt-1 text-lg font-semibold tracking-wider text-white uppercase">
                   {inspectedCard.card.name}{' '}
-                  <span className="text-sm font-normal text-[#A8B0C2]">
+                  <span className="font-sans text-xs font-normal text-[#A3ACBE]">
                     ({inspectedCard.reversed ? 'Reversed' : 'Upright'})
                   </span>
                 </h3>
@@ -1679,13 +1766,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setInspectedCard(null)}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#A8B0C2] hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#A3ACBE] hover:bg-white/10 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="mt-4 space-y-3 text-sm text-[#CFC9BC]">
-              <p className="text-xs text-[#E5C158]">
+            <div className="mt-4 space-y-3 text-sm text-[#CBD2E0]">
+              <p className="font-data text-xs text-[#67E8F9]">
                 Astrological Correspondence: {inspectedCard.card.astrology} ({inspectedCard.card.element})
               </p>
               <p>
@@ -1700,13 +1787,13 @@ export default function App() {
                 ).map((kw) => (
                   <span
                     key={kw}
-                    className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-xs text-[#F4F1EA]"
+                    className="rounded-md border border-white/20 bg-black px-2.5 py-0.5 text-xs text-white"
                   >
                     {kw}
                   </span>
                 ))}
               </div>
-              <p className="rounded-xl bg-[#080C17]/80 p-3 text-xs text-[#A5C4FF]">
+              <p className="rounded-lg border border-purple-400/30 bg-purple-500/10 p-3 text-xs text-[#C084FC]">
                 {inspectedCard.card.synthesisPromptHint}
               </p>
             </div>
