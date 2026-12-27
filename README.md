@@ -1,6 +1,9 @@
 # Astrum Oracle
 
-**Live Observatory**: https://astrumoracle.sk17.workers.dev
+[![CI](https://github.com/suryakrishna17/AstrumOracle/actions/workflows/ci.yml/badge.svg)](https://github.com/suryakrishna17/AstrumOracle/actions/workflows/ci.yml)
+
+- **Live Observatory**: https://astrumoracle.sk17.workers.dev
+- **Repository**: https://github.com/suryakrishna17/AstrumOracle
 
 **Astrum Oracle** is an AI-powered **Western & Vedic Astrology + Tarot Observatory** built with React, TypeScript, Express, and `astronomy-engine`.
 

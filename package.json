@@ -1,6 +1,16 @@
 {
   "name": "astrum-oracle",
   "version": "1.0.0",
+  "description": "AI-powered Western & Vedic Astrology + 78-card Tarot Observatory with Cloudflare Workers & React",
+  "homepage": "https://astrumoracle.sk17.workers.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/suryakrishna17/AstrumOracle.git"
+  },
+  "bugs": {
+    "url": "https://github.com/suryakrishna17/AstrumOracle/issues"
+  },
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
