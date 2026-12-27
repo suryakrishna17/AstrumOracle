@@ -47,18 +47,33 @@ It combines JPL/VSOP87-level astronomical ephemeris calculations, Parashari & Ta
 ```bash
 npm install
 cp .env.example .env   # Optional: configure GEMINI_API_KEY or OPENAI_API_KEY
-npm run dev
+npm run dev            # Runs locally in Cloudflare Workers runtime (cf dev)
 ```
 
-- Frontend Dev Server: `http://localhost:5173`
-- Backend API Server: `http://localhost:3001`
+- Local Cloudflare Dev Server: `http://localhost:5173`
+- Legacy Node/Express Dev Server: `npm run dev:node` (`http://localhost:5173` + `http://localhost:3001`)
+
+### Deploying to Cloudflare Workers
+
+```bash
+cf auth login          # Sign in once to your Cloudflare account
+npm run build          # Builds Cloudflare Worker + Static Assets & Node dist-server
+npm run deploy         # Runs cf deploy
+```
+
+To configure optional server-side AI keys on Cloudflare Workers:
+```bash
+npx wrangler secret put GEMINI_API_KEY --name astrum-oracle
+```
 
 ### Scripts
-- `npm run dev` — Run Express API and Vite dev server concurrently
-- `npm run build` — Build frontend (`dist/`) and compile backend (`dist-server/`)
-- `npm start` — Run compiled production server serving API + static frontend
+- `npm run dev` — Run Vite + Cloudflare Worker (`cf dev`)
+- `npm run dev:node` — Run Express API and Vite dev server concurrently
+- `npm run build` — Build Cloudflare Worker bundle/assets (`cf build`) and compile Node fallback (`dist-server/`)
+- `npm run deploy` — Deploy to Cloudflare Workers (`cf deploy`)
+- `npm start` — Run compiled Node production server serving API + built assets
 - `npm test` — Run unit tests (`tests/*.test.ts`)
-- `npm run typecheck` — Run TypeScript type checking (`tsc --noEmit`)
+- `npm run typecheck` — Generate Cloudflare Worker types and run TypeScript checks across client, server, and Worker
 
 ### API Endpoints
 - `GET /api/health` — Server status & configured `.env` AI provider availability

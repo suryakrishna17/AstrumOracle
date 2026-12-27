@@ -289,28 +289,44 @@ async function callOpenAiCompatible(
   return reply;
 }
 
-export function resolveProvider(aiConfig?: AiConfig) {
+export interface AiEnvConfig {
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
+  OPENAI_API_KEY?: string;
+  AI_BASE_URL?: string;
+  OPENAI_MODEL?: string;
+}
+
+function getRuntimeEnv(env?: AiEnvConfig): AiEnvConfig {
+  if (env) return env;
+  const nodeProcess = (globalThis as { process?: { env?: AiEnvConfig } }).process;
+  return nodeProcess?.env ?? {};
+}
+
+export function resolveProvider(aiConfig?: AiConfig, env?: AiEnvConfig) {
+  const runtimeEnv = getRuntimeEnv(env);
   const geminiKey =
     (aiConfig?.provider === 'gemini' ? aiConfig.apiKey : undefined) ||
     (aiConfig?.provider === 'auto' ? aiConfig.apiKey : undefined) ||
-    process.env.GEMINI_API_KEY ||
+    runtimeEnv.GEMINI_API_KEY ||
     '';
 
   const openaiKey =
     (aiConfig?.provider === 'openai-compatible' ? aiConfig.apiKey : undefined) ||
-    process.env.OPENAI_API_KEY ||
+    runtimeEnv.OPENAI_API_KEY ||
     '';
 
   const openaiBase =
     aiConfig?.baseUrl?.trim() ||
-    process.env.AI_BASE_URL?.trim() ||
+    runtimeEnv.AI_BASE_URL?.trim() ||
     'https://api.openai.com/v1';
 
-  return { geminiKey, openaiKey, openaiBase };
+  return { geminiKey, openaiKey, openaiBase, runtimeEnv };
 }
 
 export async function runOracleReading(
   req: OracleReadingRequest,
+  env?: AiEnvConfig,
 ): Promise<OracleReadingResponse> {
   const resonances =
     req.chart && req.cards && req.cards.length > 0
@@ -328,19 +344,19 @@ export async function runOracleReading(
     };
   }
 
-  const { geminiKey, openaiKey, openaiBase } = resolveProvider(req.aiConfig);
+  const { geminiKey, openaiKey, openaiBase, runtimeEnv } = resolveProvider(req.aiConfig, env);
   const userPrompt = buildUserPrompt(req, resonances);
   const history = req.history ?? [];
 
   try {
     if ((pref === 'gemini' || pref === 'auto') && geminiKey) {
-      const model = req.aiConfig?.model?.trim() || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const model = req.aiConfig?.model?.trim() || runtimeEnv.GEMINI_MODEL || 'gemini-2.5-flash';
       const content = await callGemini(geminiKey, model, userPrompt, history);
       return { content, engine: 'gemini', modelUsed: model, resonances };
     }
 
     if ((pref === 'openai-compatible' || pref === 'auto') && (openaiKey || req.aiConfig?.baseUrl)) {
-      const model = req.aiConfig?.model?.trim() || process.env.OPENAI_MODEL || 'gpt-4o-mini';
+      const model = req.aiConfig?.model?.trim() || runtimeEnv.OPENAI_MODEL || 'gpt-4o-mini';
       const content = await callOpenAiCompatible(openaiKey, openaiBase, model, userPrompt, history);
       return { content, engine: 'openai-compatible', modelUsed: model, resonances };
     }
