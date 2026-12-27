@@ -3,7 +3,7 @@ import * as entrypoint from './worker/index.ts' with { type: 'cf-worker' };
 
 export default defineConfig({
   worker: {
-    name: 'astrum-oracle',
+    name: 'astrumoracle',
     entrypoint,
     compatibilityDate: '2026-12-27',
     compatibilityFlags: ['nodejs_compat'],

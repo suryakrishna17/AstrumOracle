@@ -63,7 +63,7 @@ npm run deploy         # Runs cf deploy
 
 To configure optional server-side AI keys on Cloudflare Workers:
 ```bash
-npx wrangler secret put GEMINI_API_KEY --name astrum-oracle
+npx wrangler secret put GEMINI_API_KEY --name astrumoracle
 ```
 
 ### Scripts
