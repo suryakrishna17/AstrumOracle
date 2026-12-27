@@ -35,8 +35,8 @@ It combines JPL/VSOP87-level astronomical ephemeris calculations, Parashari & Ta
 ---
 
 ## Tech Stack
-- **Frontend**: React 19, Vite 6, TypeScript, Tailwind CSS v4, Lucide Icons
-- **Backend**: Express 5, TypeScript (`tsx`)
+- **Frontend**: React 19, Vite 7, TypeScript, Tailwind CSS v4, Lucide Icons
+- **Edge & Backend**: Cloudflare Workers + Workers Static Assets (`cf` CLI / `@cloudflare/vite-plugin`), plus optional Express 5 Node server (`server/index.ts`)
 - **Astronomy**: `astronomy-engine`
 - **AI Providers**: Google Gemini API, any OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama), plus a built-in deterministic **Local Celestial Engine** fallback (works out of the box with zero API key).
 
