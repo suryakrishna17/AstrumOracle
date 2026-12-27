@@ -1,5 +1,7 @@
 # Astrum Oracle
 
+**Live Observatory**: https://astrumoracle.sk17.workers.dev
+
 **Astrum Oracle** is an AI-powered **Western & Vedic Astrology + Tarot Observatory** built with React, TypeScript, Express, and `astronomy-engine`.
 
 It combines JPL/VSOP87-level astronomical ephemeris calculations, Parashari & Tajika Jyotish timing systems, a complete 78-card Tarot deck, plain-English scenario deductions for non-astrologers, and multi-provider AI synthesis.
