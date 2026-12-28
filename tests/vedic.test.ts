@@ -12,12 +12,16 @@ import {
   buildForecastContext,
   calculateAshtakavarga,
   calculateAshtakootaMilan,
+  calculateDailyMuhurta,
   calculateDivisionalChart,
   calculateGochara,
+  calculateMonthlyCalendar,
   calculatePanchang,
+  calculateShadbala,
   calculateVarshaphal,
   calculateVimshottariDasha,
   detectVedicYogas,
+  getTimeTestingCheckpoints,
 } from '../shared/vedicEngine.ts';
 import { runOracleReading } from '../server/ai.ts';
 
@@ -190,5 +194,30 @@ describe('Vedic Jyotish Engine', () => {
     assert.ok(deduceDivisionalStory(chartA, d9).includes('Navamsa (D9)'));
     const av = calculateAshtakavarga(chartA);
     assert.ok(deduceAshtakavargaStory(chartA, av).includes('Strongest life support'));
+    assert.ok(!western.headline.includes('a independent'));
+  });
+
+  it('computes Drik Panchang Muhurta, Shadbala, 30-day Calendar & Time-Testing checkpoints', () => {
+    const muhurta = calculateDailyMuhurta(
+      new Date('2026-12-28T06:00:00Z'),
+      28.6139,
+      77.209,
+      5.5,
+    );
+    assert.match(muhurta.sunrise, /^\d{2}:\d{2}$/);
+    assert.match(muhurta.sunset, /^\d{2}:\d{2}$/);
+    assert.equal(muhurta.choghadiyaDay.length, 8);
+    assert.ok(muhurta.moonIlluminationPct >= 0 && muhurta.moonIlluminationPct <= 100);
+
+    const shadbala = calculateShadbala(chartA);
+    assert.equal(shadbala.length, 7);
+    assert.ok(shadbala.every((s) => s.totalRupas > 0 && s.percentage > 0));
+
+    const calendar = calculateMonthlyCalendar(chartA, new Date('2026-12-28T00:00:00Z'), 30);
+    assert.equal(calendar.length, 30);
+    assert.ok(calendar.every((d) => ['Golden', 'Balanced', 'Mindful'].includes(d.dayRating)));
+
+    const checkpoints = getTimeTestingCheckpoints(chartA);
+    assert.ok(checkpoints.length >= 2);
   });
 });

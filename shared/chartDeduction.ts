@@ -120,7 +120,8 @@ export function deduceChartScenario(
   const moonTrait = SIGN_PERSONALITY[moonSign];
   const ascTrait = SIGN_PERSONALITY[ascSign];
 
-  const headline = `At heart you are ${sunTrait.style}, driven emotionally by a ${moonTrait.style} inner world, while showing a ${ascTrait.style} approach to life.`;
+  const article = /^[aeiou]/i.test(ascTrait.style) ? 'an' : 'a';
+  const headline = `At heart you are ${sunTrait.style}, driven emotionally by a ${moonTrait.style} inner world, while showing ${article} ${ascTrait.style} approach to life.`;
 
   const bigThree = [
     {

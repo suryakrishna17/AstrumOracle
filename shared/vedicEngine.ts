@@ -1,4 +1,15 @@
-import { Body, Ecliptic, EclipticGeoMoon, GeoVector, MakeTime, SunPosition } from 'astronomy-engine';
+import {
+  Body,
+  Ecliptic,
+  EclipticGeoMoon,
+  GeoVector,
+  Illumination,
+  MakeTime,
+  MoonPhase,
+  Observer,
+  SearchRiseSet,
+  SunPosition,
+} from 'astronomy-engine';
 import {
   NAKSHATRAS,
   TROPICAL_SIGNS,
@@ -8,18 +19,24 @@ import {
   calculateUpcomingTransits,
   getNakshatraInfo,
   normalizeDeg,
+  shortestAngleDiff,
 } from './astrologyEngine.js';
 import type {
   AshtakavargaTable,
   AshtakootaItem,
+  ChoghadiyaSlot,
+  DailyMuhurtaSummary,
   DashaPeriod,
   DivisionalChart,
   DivisionalPlacement,
   ForecastContext,
   GocharaTransit,
   KundliMilanResult,
+  MonthlyCalendarDay,
   NatalChart,
   PanchangInfo,
+  ShadbalaItem,
+  TimeTestingCheckpoint,
   VarshaphalResult,
   VedicYoga,
   VimshottariSummary,
@@ -539,6 +556,7 @@ export function calculateGochara(
     { name: 'Saturn', body: Body.Saturn },
   ];
 
+  const av = calculateAshtakavarga(chart);
   let saturnHouseFromMoon = 1;
   const transits: GocharaTransit[] = bodies.map((b) => {
     const trop =
@@ -552,7 +570,9 @@ export function calculateGochara(
     const houseFromMoon = ((signIdx - moonRashi + 12) % 12) + 1;
     const houseFromLagna = ((signIdx - ascRashi + 12) % 12) + 1;
     if (b.name === 'Saturn') saturnHouseFromMoon = houseFromMoon;
-    const favorable = GOCHARA_FAVORABLE[b.name]?.has(houseFromMoon) ?? false;
+    const bindus = av.planets[b.name]?.[signIdx] ?? 4;
+    const gocharaBase = GOCHARA_FAVORABLE[b.name]?.has(houseFromMoon) ?? false;
+    const favorable = gocharaBase || bindus >= 5;
 
     return {
       planet: b.name,
@@ -560,9 +580,13 @@ export function calculateGochara(
       houseFromMoon,
       houseFromLagna,
       favorable,
-      note: favorable
-        ? `Supportive ${houseFromMoon}th from Moon (H${houseFromLagna} from Lagna)`
-        : `${houseFromMoon}th from Moon (H${houseFromLagna} from Lagna) — mindful pacing`,
+      bindus,
+      note:
+        gocharaBase && bindus >= 4
+          ? `Strong H${houseFromMoon} from Moon (${bindus}/8 BAV bindus)`
+          : bindus >= 5
+            ? `H${houseFromMoon} cushioned by ${bindus}/8 BAV bindus`
+            : `H${houseFromMoon} from Moon (${bindus}/8 bindus) — mindful pacing`,
     };
   });
 
@@ -1001,4 +1025,381 @@ export function calculateVarshaphal(
     },
     muddaDashas,
   };
+}
+
+// --- Drik Panchang Style Muhurta: Sunrise/Sunset, Rahu Kaal, Abhijit & Choghadiya ---
+
+const RAHU_KAAL_SLOT = [8, 2, 7, 5, 6, 4, 3]; // Sun..Sat (1-indexed 8th parts of daytime)
+const YAMAGANDA_SLOT = [5, 4, 3, 2, 1, 7, 6];
+const GULIKA_SLOT = [7, 6, 5, 4, 3, 2, 1];
+
+const CHOGHADIYA_ORDER: ChoghadiyaSlot['name'][] = [
+  'Udveg',
+  'Char',
+  'Labh',
+  'Amrit',
+  'Kaal',
+  'Shubh',
+  'Rog',
+];
+const CHOGHADIYA_START_IDX = [0, 3, 6, 2, 5, 1, 4]; // Sun..Sat starting Choghadiya
+const CHOGHADIYA_GOOD = new Set<ChoghadiyaSlot['name']>(['Amrit', 'Shubh', 'Labh', 'Char']);
+
+function formatLocalHm(utcMs: number, tzOffsetHours: number): string {
+  const local = new Date(utcMs + tzOffsetHours * 3600 * 1000);
+  const hh = String(local.getUTCHours()).padStart(2, '0');
+  const mm = String(local.getUTCMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+function getMoonPhaseLabel(angle: number): string {
+  if (angle < 22.5 || angle >= 337.5) return 'New Moon (Amavasya)';
+  if (angle < 67.5) return 'Waxing Crescent';
+  if (angle < 112.5) return 'First Quarter';
+  if (angle < 157.5) return 'Waxing Gibbous';
+  if (angle < 202.5) return 'Full Moon (Purnima)';
+  if (angle < 247.5) return 'Waning Gibbous';
+  if (angle < 292.5) return 'Last Quarter';
+  return 'Waning Crescent';
+}
+
+export function calculateDailyMuhurta(
+  date: Date = new Date(),
+  latitude = 28.6139,
+  longitude = 77.209,
+  tzOffsetHours = 5.5,
+): DailyMuhurtaSummary {
+  const localMs = date.getTime() + tzOffsetHours * 3600 * 1000;
+  const localDate = new Date(localMs);
+  const localMidnightUtcMs =
+    Date.UTC(
+      localDate.getUTCFullYear(),
+      localDate.getUTCMonth(),
+      localDate.getUTCDate(),
+      0,
+      0,
+      0,
+    ) -
+    tzOffsetHours * 3600 * 1000;
+
+  const observer = new Observer(latitude, longitude, 0);
+  const riseAstro = SearchRiseSet(Body.Sun, observer, +1, new Date(localMidnightUtcMs), 1.5);
+  const riseMs = riseAstro ? riseAstro.date.getTime() : localMidnightUtcMs + 6 * 3600 * 1000;
+  const setAstro = SearchRiseSet(Body.Sun, observer, -1, new Date(riseMs), 1.5);
+  const setMs = setAstro ? setAstro.date.getTime() : riseMs + 12 * 3600 * 1000;
+
+  const dayDuration = setMs - riseMs;
+  const slotMs = dayDuration / 8;
+  const dow = localDate.getUTCDay(); // 0=Sun..6=Sat
+
+  const makeSlotWindow = (
+    name: string,
+    slotIndex1Based: number,
+    quality: DailyMuhurtaSummary['rahuKaal']['quality'],
+    note: string,
+  ) => {
+    const start = riseMs + (slotIndex1Based - 1) * slotMs;
+    const end = start + slotMs;
+    return {
+      name,
+      startTime: formatLocalHm(start, tzOffsetHours),
+      endTime: formatLocalHm(end, tzOffsetHours),
+      quality,
+      note,
+    };
+  };
+
+  // Abhijit Muhurta = 8th of 15 daytime Muhurtas (centered on solar noon)
+  const muhurtaMs = dayDuration / 15;
+  const abhijitStart = riseMs + 7 * muhurtaMs;
+  const abhijitEnd = abhijitStart + muhurtaMs;
+
+  const chogStart = CHOGHADIYA_START_IDX[dow];
+  const choghadiyaDay: ChoghadiyaSlot[] = Array.from({ length: 8 }, (_, idx) => {
+    const slotName = CHOGHADIYA_ORDER[(chogStart + idx) % 7];
+    const start = riseMs + idx * slotMs;
+    const end = start + slotMs;
+    return {
+      name: slotName,
+      startTime: formatLocalHm(start, tzOffsetHours),
+      endTime: formatLocalHm(end, tzOffsetHours),
+      favorable: CHOGHADIYA_GOOD.has(slotName),
+    };
+  });
+
+  const phaseAngle = MoonPhase(date);
+  const illumPct = Math.round(Illumination(Body.Moon, date).phase_fraction * 100);
+
+  return {
+    sunrise: formatLocalHm(riseMs, tzOffsetHours),
+    sunset: formatLocalHm(setMs, tzOffsetHours),
+    moonPhaseName: getMoonPhaseLabel(phaseAngle),
+    moonIlluminationPct: illumPct,
+    rahuKaal: makeSlotWindow(
+      'Rahu Kaal',
+      RAHU_KAAL_SLOT[dow],
+      'Inauspicious',
+      'Avoid launching major new agreements or purchases during this window.',
+    ),
+    yamaganda: makeSlotWindow(
+      'Yamaganda',
+      YAMAGANDA_SLOT[dow],
+      'Inauspicious',
+      'Best kept for routine wrap-up rather than high-stakes launches.',
+    ),
+    gulikaKaal: makeSlotWindow(
+      'Gulika Kaal',
+      GULIKA_SLOT[dow],
+      'Neutral',
+      'Traditional repeating-action window; neutral for steady work.',
+    ),
+    abhijitMuhurta: {
+      name: 'Abhijit Muhurta',
+      startTime: formatLocalHm(abhijitStart, tzOffsetHours),
+      endTime: formatLocalHm(abhijitEnd, tzOffsetHours),
+      quality: dow === 3 ? 'Neutral' : 'Auspicious',
+      note:
+        dow === 3
+          ? 'Midday solar peak (traditionally muted on Wednesdays).'
+          : 'Peak auspicious midday window for key calls, starts, and decisions.',
+    },
+    choghadiyaDay,
+  };
+}
+
+// --- Shadbala (6-Fold Parashari Planetary Strength in Rupas) ---
+
+const SHADBALA_REQUIRED_RUPAS: Record<string, number> = {
+  Sun: 6.5,
+  Moon: 6.0,
+  Mars: 5.0,
+  Mercury: 7.0,
+  Jupiter: 6.5,
+  Venus: 5.5,
+  Saturn: 5.0,
+};
+
+const NAISARGIKA_RUPAS: Record<string, number> = {
+  Sun: 1.0,
+  Moon: 0.86,
+  Venus: 0.71,
+  Jupiter: 0.57,
+  Mercury: 0.43,
+  Mars: 0.29,
+  Saturn: 0.14,
+};
+
+const DIGBALA_PEAK_HOUSE: Record<string, number> = {
+  Sun: 10,
+  Mars: 10,
+  Jupiter: 1,
+  Mercury: 1,
+  Moon: 4,
+  Venus: 4,
+  Saturn: 7,
+};
+
+const BENEFICS = new Set(['Jupiter', 'Venus', 'Mercury', 'Moon']);
+
+export function calculateShadbala(chart: NatalChart): ShadbalaItem[] {
+  const av = calculateAshtakavarga(chart);
+  const core = chart.planets.filter((p) => p.planet in SHADBALA_REQUIRED_RUPAS);
+  const sunLon = chart.planets.find((p) => p.planet === 'Sun')!.siderealLongitude;
+  const moonLon = chart.planets.find((p) => p.planet === 'Moon')!.siderealLongitude;
+
+  // Approximate local birth hour to compute day/night (Kala Bala)
+  const [hh, mm] = chart.input.time.split(':').map(Number);
+  const birthHour = (hh || 0) + (mm || 0) / 60;
+  const isDayBirth = birthHour >= 6 && birthHour < 18;
+  const moonWaxingFraction = Math.abs(shortestAngleDiff(moonLon, sunLon)) / 180;
+
+  return core.map((p) => {
+    const dignityBonus =
+      p.dignity === 'Exalted'
+        ? 2.2
+        : p.dignity === 'Own Sign'
+          ? 1.7
+          : p.dignity === 'Debilitated'
+            ? 0.5
+            : 1.1;
+    const d9 = calculateDivisionalChart(chart, 'D9');
+    const isVargottama =
+      d9.placements.find((d) => d.planet === p.planet)?.signIndex === p.siderealSignIndex;
+    const sthanaBala = Number((dignityBonus + (isVargottama ? 0.55 : 0)).toFixed(2));
+
+    const peakH = DIGBALA_PEAK_HOUSE[p.planet] ?? 1;
+    const houseDist = Math.min(
+      Math.abs(p.houseVedic - peakH),
+      12 - Math.abs(p.houseVedic - peakH),
+    );
+    const digBala = Number((1 - houseDist / 6).toFixed(2));
+
+    const diurnalSupport =
+      (p.planet === 'Sun' || p.planet === 'Jupiter' || p.planet === 'Venus') && isDayBirth
+        ? 1.35
+        : (p.planet === 'Moon' || p.planet === 'Mars' || p.planet === 'Saturn') && !isDayBirth
+          ? 1.35
+          : 0.9;
+    const pakshaBonus = p.planet === 'Moon' ? moonWaxingFraction * 0.9 : 0.35;
+    const kalaBala = Number((diurnalSupport + pakshaBonus).toFixed(2));
+
+    const chestaBala =
+      p.planet === 'Sun'
+        ? 0.85
+        : p.planet === 'Moon'
+          ? Number((0.45 + moonWaxingFraction * 0.7).toFixed(2))
+          : p.retrograde
+            ? 1.45
+            : 0.72;
+
+    const naisargikaBala = NAISARGIKA_RUPAS[p.planet];
+    const bindus = av.planets[p.planet]?.[p.siderealSignIndex] ?? 4;
+    const beneficAspects = chart.aspects.filter(
+      (a) =>
+        (a.planetA === p.planet && BENEFICS.has(a.planetB)) ||
+        (a.planetB === p.planet && BENEFICS.has(a.planetA)),
+    ).length;
+    const drikBala = Number(
+      (Math.max(0.15, (bindus - 3) * 0.16) + beneficAspects * 0.18).toFixed(2),
+    );
+
+    const totalRupas = Number(
+      (
+        sthanaBala +
+        digBala +
+        kalaBala +
+        chestaBala +
+        naisargikaBala +
+        drikBala
+      ).toFixed(2),
+    );
+    const requiredRupas = SHADBALA_REQUIRED_RUPAS[p.planet];
+    const percentage = Math.round((totalRupas / requiredRupas) * 100);
+    const status: ShadbalaItem['status'] =
+      percentage >= 108 ? 'Strong' : percentage >= 90 ? 'Balanced' : 'Needs Support';
+
+    return {
+      planet: p.planet,
+      sthanaBala,
+      digBala,
+      kalaBala,
+      chestaBala,
+      naisargikaBala,
+      drikBala,
+      totalRupas,
+      requiredRupas,
+      percentage,
+      status,
+    };
+  });
+}
+
+// --- 30-Day Opportunity & Caution Calendar Matrix ---
+
+export function calculateMonthlyCalendar(
+  chart: NatalChart,
+  startDate: Date = new Date(),
+  days = 30,
+): MonthlyCalendarDay[] {
+  const av = calculateAshtakavarga(chart);
+  const natalMoon = chart.planets.find((p) => p.planet === 'Moon')!;
+  const nakSize = 360 / 27;
+  const natalNakIdx = Math.min(26, Math.floor(natalMoon.siderealLongitude / nakSize));
+  const peaks = calculateUpcomingTransits(chart.planets, startDate, days);
+
+  const calendar: MonthlyCalendarDay[] = [];
+  for (let d = 0; d < days; d++) {
+    const dayDate = new Date(startDate.getTime() + d * 24 * 3600 * 1000);
+    const iso = dayDate.toISOString().slice(0, 10);
+    const astroTime = MakeTime(dayDate);
+    const ayanamsa = calculateLahiriAyanamsa(astroTime);
+    const moonSid = normalizeDeg(EclipticGeoMoon(astroTime).lon - ayanamsa);
+    const moonSignIdx = Math.floor(moonSid / 30) % 12;
+    const moonHouseFromMoon = ((moonSignIdx - natalMoon.siderealSignIndex + 12) % 12) + 1;
+    const todayNakIdx = Math.min(26, Math.floor(moonSid / nakSize));
+    const taraNum = ((todayNakIdx - natalNakIdx + 27) % 27) % 9;
+    const tara = TARA_BALA_TABLE[taraNum];
+    const moonBindus = av.planets.Moon?.[moonSignIdx] ?? 4;
+
+    const dayPeaks = peaks
+      .filter((pk) => pk.peakDate === iso)
+      .map((pk) => `${pk.transitPlanet} ${pk.aspectName} ${pk.natalPlanet}`);
+
+    const score =
+      (tara.quality === 'Auspicious' ? 2 : tara.quality === 'Mixed' ? 1 : -1) +
+      (GOCHARA_FAVORABLE.Moon.has(moonHouseFromMoon) ? 1 : 0) +
+      (moonBindus >= 5 ? 1 : moonBindus <= 2 ? -1 : 0);
+
+    const dayRating: MonthlyCalendarDay['dayRating'] =
+      score >= 3 ? 'Golden' : score <= 0 ? 'Mindful' : 'Balanced';
+
+    const dayLabel = dayDate.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    });
+
+    const summary =
+      dayRating === 'Golden'
+        ? `Supportive ${tara.name.split(' ')[0]} Tara + ${moonBindus}/8 Moon bindus in ${TROPICAL_SIGNS[moonSignIdx]}. Great day for key initiatives.`
+        : dayRating === 'Mindful'
+          ? `${tara.name.split(' ')[0]} Tara with Moon in H${moonHouseFromMoon} (${moonBindus}/8 bindus). Keep commitments realistic and avoid rushed risks.`
+          : `Steady ${tara.name.split(' ')[0]} Tara with Moon in ${TROPICAL_SIGNS[moonSignIdx]} (H${moonHouseFromMoon}). Productive for methodical follow-through.`;
+
+    calendar.push({
+      date: iso,
+      dayLabel,
+      taraName: tara.name.split(' ')[0],
+      taraQuality: tara.quality,
+      moonSign: TROPICAL_SIGNS[moonSignIdx],
+      moonHouseFromMoon,
+      moonBindus,
+      exactPeaks: dayPeaks,
+      dayRating,
+      summary,
+    });
+  }
+
+  return calendar;
+}
+
+// --- Birth-Time Verification Checkpoints ("Time Testing") ---
+
+export function getTimeTestingCheckpoints(chart: NatalChart): TimeTestingCheckpoint[] {
+  const dasha = calculateVimshottariDasha(chart);
+  const currentIdx = dasha.currentAntardashas.findIndex((a) => a.isCurrent);
+  const startIdx = Math.max(0, currentIdx - 2);
+  const windowAds = dasha.currentAntardashas.slice(startIdx, startIdx + 4);
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  return windowAds.map((ad) => {
+    const p = chart.planets.find((pl) => pl.planet === ad.lord);
+    const house = p?.houseVedic ?? 1;
+    const isPast = ad.endDate < todayIso;
+    const period = `${dasha.currentMahadasha.lord} → ${ad.lord}`;
+    const theme =
+      ad.lord === 'Rahu' || ad.lord === 'Ketu'
+        ? `Sudden pivots, unconventional growth, or relocation themes (House ${house})`
+        : ad.lord === 'Saturn'
+          ? `Discipline, restructuring, and heavier responsibility in House ${house}`
+          : ad.lord === 'Jupiter'
+            ? `Expansion, mentorship, learning, and opportunities around House ${house}`
+            : ad.lord === 'Venus'
+              ? `Relationships, creative comfort, and financial focus around House ${house}`
+              : `Active decisions, movement, and identity growth around House ${house}`;
+
+    return {
+      period,
+      startDate: ad.startDate,
+      endDate: ad.endDate,
+      theme,
+      promptQuestion: isPast
+        ? `Did a clear shift around ${theme.toLowerCase()} happen between ${ad.startDate.slice(0, 7)} and ${ad.endDate.slice(0, 7)}?`
+        : ad.isCurrent
+          ? `Are you currently experiencing themes of ${theme.toLowerCase()}?`
+          : `Upcoming window starting ${ad.startDate}: prepare for ${theme.toLowerCase()}.`,
+      isCurrent: ad.isCurrent,
+      isPast,
+    };
+  });
 }

@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Compass,
   Download,
   Eye,
+  FileText,
   Layers,
   MessageSquare,
   Plus,
   RotateCcw,
   Send,
+  Share2,
   Shuffle,
   Sparkles,
   SunMoon,
@@ -42,7 +44,14 @@ import { LocationSearchField } from './components/LocationSearchField';
 import { MarkdownRenderer } from './components/MarkdownRenderer';
 import { NatalWheelSvg } from './components/NatalWheelSvg';
 import { TarotCardView } from './components/TarotCardView';
+import { TarotDeckFan } from './components/TarotDeckFan';
 import { VedicJyotishTab } from './components/VedicJyotishTab';
+import {
+  decodeChartShareHash,
+  downloadCosmicCardPng,
+  encodeChartShareUrl,
+  openPrintableObservatoryReport,
+} from './utils/shareReport';
 import {
   loadAiConfig,
   loadJournal,
@@ -56,16 +65,25 @@ type TabId = 'observatory' | 'jyotish' | 'tarot' | 'synthesis' | 'journal';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('observatory');
-  const [tradition, setTradition] = useState<AstrologyTradition>('western');
+  const [tradition, setTradition] = useState<AstrologyTradition>(() => {
+    const shared = typeof window !== 'undefined' ? decodeChartShareHash(window.location.hash) : null;
+    return shared?.tradition ?? 'western';
+  });
+  const [proTelemetry, setProTelemetry] = useState(true);
 
   // Profiles & Natal Chart
   const [profiles, setProfiles] = useState<BirthInput[]>(() => loadProfiles());
-  const [birthInput, setBirthInput] = useState<BirthInput>(() => loadProfiles()[0]);
+  const [birthInput, setBirthInput] = useState<BirthInput>(() => {
+    const shared = typeof window !== 'undefined' ? decodeChartShareHash(window.location.hash) : null;
+    return shared?.input ?? loadProfiles()[0];
+  });
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetPosition | null>(null);
   const [westernHouseSystem, setWesternHouseSystem] = useState<'whole-sign' | 'placidus'>('whole-sign');
+  const [showBiWheel, setShowBiWheel] = useState(true);
+  const [transitOffsetDays, setTransitOffsetDays] = useState(0);
 
-  const chart = useMemo(() => {
-    const safeInput: BirthInput = {
+  const safeInput: BirthInput = useMemo(
+    () => ({
       ...birthInput,
       date: /^\d{4}-\d{2}-\d{2}$/.test(birthInput.date)
         ? birthInput.date
@@ -80,9 +98,20 @@ export default function App() {
       timezoneOffsetHours: Number.isFinite(birthInput.timezoneOffsetHours)
         ? birthInput.timezoneOffsetHours
         : 0,
-    };
-    return calculateNatalChart(safeInput);
-  }, [birthInput]);
+    }),
+    [birthInput],
+  );
+
+  const transitDate = useMemo(
+    () => new Date(Date.now() + transitOffsetDays * 24 * 3600 * 1000),
+    [transitOffsetDays],
+  );
+
+  const chart = useMemo(() => calculateNatalChart(safeInput), [safeInput]);
+  const transitSkyChart = useMemo(
+    () => (showBiWheel ? calculateNatalChart(safeInput, transitDate) : null),
+    [safeInput, transitDate, showBiWheel],
+  );
   const deduction = useMemo(
     () => deduceChartScenario(chart, tradition),
     [chart, tradition],
@@ -91,12 +120,23 @@ export default function App() {
   // Tarot State
   const [spreadType, setSpreadType] = useState<SpreadType>('three-card');
   const [allowReversals, setAllowReversals] = useState(true);
+  const [fanMode, setFanMode] = useState(false);
   const [question, setQuestion] = useState('');
   const [drawnCards, setDrawnCards] = useState<DrawnTarotCard[]>(() =>
     drawTarotSpread('three-card', true),
   );
   const [revealedIndices, setRevealedIndices] = useState<Set<number>>(() => new Set([0, 1, 2]));
   const [inspectedCard, setInspectedCard] = useState<DrawnTarotCard | null>(null);
+
+  useEffect(() => {
+    const shared = decodeChartShareHash(window.location.hash);
+    if (shared) {
+      setSavedNotice(`Loaded shared chart: ${shared.input.name}`);
+      const timer = setTimeout(() => setSavedNotice(null), 3000);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, []);
 
   // AI Oracle & Settings
   const [aiConfig, setAiConfig] = useState<AiConfig>(() => loadAiConfig());
@@ -156,15 +196,84 @@ export default function App() {
     return (await res.json()) as OracleReadingResponse;
   }
 
+  async function streamOracleApi(
+    payload: Omit<OracleReadingRequest, 'aiConfig'>,
+    onProgress: (partial: OracleReadingResponse) => void,
+  ): Promise<OracleReadingResponse> {
+    setOracleError(null);
+    const res = await fetch('/api/oracle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...payload, aiConfig, stream: true }),
+    });
+    if (!res.ok) {
+      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(errBody.error || `Oracle API failed (${res.status})`);
+    }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('text/event-stream') || !res.body) {
+      const json = (await res.json()) as OracleReadingResponse;
+      onProgress(json);
+      return json;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let current: OracleReadingResponse = {
+      content: '',
+      engine: 'local-celestial',
+      modelUsed: 'Streaming...',
+      resonances: [],
+    };
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() ?? '';
+      for (const block of blocks) {
+        const lines = block.split('\n');
+        let evName = 'message';
+        let dataStr = '';
+        for (const l of lines) {
+          if (l.startsWith('event:')) evName = l.slice(6).trim();
+          if (l.startsWith('data:')) dataStr += l.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        try {
+          const parsed = JSON.parse(dataStr) as Record<string, unknown>;
+          if (evName === 'meta') {
+            current = {
+              ...current,
+              engine: parsed.engine as OracleReadingResponse['engine'],
+              modelUsed: String(parsed.modelUsed ?? current.modelUsed),
+              resonances: (parsed.resonances as string[] | undefined) ?? [],
+            };
+            onProgress(current);
+          } else if (evName === 'delta') {
+            current = {
+              ...current,
+              content: current.content + String(parsed.text ?? ''),
+            };
+            onProgress(current);
+          }
+        } catch {
+          // Ignore malformed keepalive chunks
+        }
+      }
+    }
+    return current;
+  }
+
   async function handleRunNatalReading() {
     setLoadingOracle(true);
     try {
-      const response = await callOracleApi({
-        mode: 'natal',
-        tradition,
-        chart,
-      });
-      setNatalReading(response);
+      await streamOracleApi(
+        { mode: 'natal', tradition, chart },
+        (partial) => setNatalReading(partial),
+      );
     } catch (err) {
       setOracleError(err instanceof Error ? err.message : 'Unable to reach Oracle API.');
     } finally {
@@ -177,13 +286,10 @@ export default function App() {
     try {
       const forecastContext =
         horizon === 'daily' ? dailySnapshot : monthlySnapshot;
-      const response = await callOracleApi({
-        mode: horizon,
-        tradition,
-        chart,
-        forecastContext,
-      });
-      setForecastReading({ horizon, res: response });
+      await streamOracleApi(
+        { mode: horizon, tradition, chart, forecastContext },
+        (partial) => setForecastReading({ horizon, res: partial }),
+      );
     } catch (err) {
       setOracleError(err instanceof Error ? err.message : 'Forecast request failed.');
     } finally {
@@ -195,14 +301,10 @@ export default function App() {
     setRevealedIndices(new Set(drawnCards.map((_, i) => i)));
     setLoadingOracle(true);
     try {
-      const response = await callOracleApi({
-        mode: 'tarot',
-        tradition,
-        spreadType,
-        cards: drawnCards,
-        question,
-      });
-      setTarotReading(response);
+      await streamOracleApi(
+        { mode: 'tarot', tradition, spreadType, cards: drawnCards, question },
+        (partial) => setTarotReading(partial),
+      );
     } catch (err) {
       setOracleError(err instanceof Error ? err.message : 'Tarot reading failed.');
     } finally {
@@ -215,15 +317,10 @@ export default function App() {
     setLoadingOracle(true);
     setChatHistory([]);
     try {
-      const response = await callOracleApi({
-        mode: 'synthesis',
-        tradition,
-        chart,
-        spreadType,
-        cards: drawnCards,
-        question,
-      });
-      setSynthesisReading(response);
+      await streamOracleApi(
+        { mode: 'synthesis', tradition, chart, spreadType, cards: drawnCards, question },
+        (partial) => setSynthesisReading(partial),
+      );
     } catch (err) {
       setOracleError(err instanceof Error ? err.message : 'Synthesis reading failed.');
     } finally {
@@ -419,7 +516,7 @@ export default function App() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus:outline-none ${
                     active
-                      ? 'bg-white text-black font-semibold'
+                      ? 'bg-white text-black hover:bg-white hover:text-black font-semibold'
                       : 'text-[#CBD2E0] hover:bg-white/10 hover:text-white'
                   }`}
                 >
@@ -758,24 +855,112 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Natal Wheel SVG */}
+              {/* Natal Wheel SVG + Interactive Bi-Wheel Transit Scrubber */}
               <div className="celestial-glass rounded-xl p-5">
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
                     Celestial Wheel
                   </h3>
-                  <span className="font-data text-[11px] text-[#67E8F9]">
-                    {tradition === 'western'
-                      ? 'Tropical · Whole Sign'
-                      : `Lahiri Ayanamsa ${chart.ayanamsa}°`}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowBiWheel(!showBiWheel)}
+                      className={`cursor-pointer rounded border px-2 py-0.5 font-data text-[10px] uppercase transition-colors ${
+                        showBiWheel
+                          ? 'border-cyan-400/60 bg-cyan-500/15 text-[#67E8F9]'
+                          : 'border-white/20 text-[#9BA3B8] hover:text-white'
+                      }`}
+                    >
+                      {showBiWheel ? 'Bi-Wheel: On' : 'Bi-Wheel: Off'}
+                    </button>
+                    <span className="font-data text-[11px] text-[#67E8F9]">
+                      {tradition === 'western'
+                        ? 'Tropical'
+                        : `Lahiri ${chart.ayanamsa}°`}
+                    </span>
+                  </div>
                 </div>
+
+                {showBiWheel && (
+                  <div className="mb-3 rounded-lg border border-white/10 bg-black/70 px-3 py-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-data text-[#9BA3B8]">
+                        Transit Sky Date:{' '}
+                        <strong className="text-[#67E8F9]">
+                          {transitDate.toISOString().slice(0, 10)}
+                        </strong>{' '}
+                        ({transitOffsetDays === 0 ? 'Today' : `${transitOffsetDays > 0 ? '+' : ''}${transitOffsetDays}d`})
+                      </span>
+                      {transitOffsetDays !== 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTransitOffsetDays(0)}
+                          className="cursor-pointer font-data text-[10px] text-white underline"
+                        >
+                          Reset Today
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={-30}
+                      max={90}
+                      value={transitOffsetDays}
+                      onChange={(e) => setTransitOffsetDays(Number(e.target.value))}
+                      aria-label="Scrub transit sky date offset in days"
+                      className="mt-1.5 w-full accent-[#22D3EE]"
+                    />
+                  </div>
+                )}
+
                 <NatalWheelSvg
                   chart={chart}
                   tradition={tradition}
                   selectedPlanet={selectedPlanet?.planet ?? null}
                   onSelectPlanet={setSelectedPlanet}
+                  transitPlanets={transitSkyChart?.transits.map((t) => {
+                    const base = chart.planets.find((p) => p.planet === t.transitPlanet);
+                    const full = transitSkyChart.planets.find((p) => p.planet === t.transitPlanet);
+                    return full ?? base!;
+                  }) ?? null}
+                  showTransits={showBiWheel}
                 />
+
+                {/* Share, PNG Card & Printable Report Bar */}
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-white/10 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shareUrl = encodeChartShareUrl(safeInput, tradition);
+                      navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                      flashSaved('Copied shareable chart URL to clipboard');
+                    }}
+                    className="flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-black px-2.5 text-[11px] text-[#CBD2E0] hover:border-cyan-400 hover:text-cyan-300"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Share Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadCosmicCardPng(chart, tradition);
+                      flashSaved('Downloaded Cosmic Card PNG');
+                    }}
+                    className="flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-black px-2.5 text-[11px] text-[#CBD2E0] hover:border-purple-400 hover:text-purple-300"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    PNG Card
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPrintableObservatoryReport(chart, tradition)}
+                    className="flex min-h-[36px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-white/20 bg-black px-2.5 text-[11px] text-[#CBD2E0] hover:border-white hover:text-white"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Print / PDF
+                  </button>
+                </div>
+
                 {selectedPlanet && (
                   <div className="mt-3 rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-3 text-xs text-white">
                     <p className="font-semibold text-[#67E8F9]">
@@ -1043,7 +1228,39 @@ export default function App() {
                 </div>
               )}
 
-              {/* Planetary Positions Ephemeris Table */}
+              {/* Experience Mode Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/70 px-4 py-2 text-xs">
+                <span className="font-data text-[11px] text-[#9BA3B8]">
+                  VIEW MODE:{' '}
+                  <strong className="text-white">
+                    {proTelemetry ? 'Full Telemetry Observatory' : 'Quick Guided Snapshot'}
+                  </strong>
+                </span>
+                <div className="flex rounded-md border border-white/15 bg-black p-0.5 font-data text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setProTelemetry(false)}
+                    className={`cursor-pointer rounded px-2.5 py-1 uppercase ${
+                      !proTelemetry ? 'bg-white text-black font-semibold' : 'text-[#9BA3B8] hover:text-white'
+                    }`}
+                  >
+                    Quick
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setProTelemetry(true)}
+                    className={`cursor-pointer rounded px-2.5 py-1 uppercase ${
+                      proTelemetry ? 'bg-white text-black font-semibold' : 'text-[#9BA3B8] hover:text-white'
+                    }`}
+                  >
+                    Pro Telemetry
+                  </button>
+                </div>
+              </div>
+
+              {/* Planetary Positions Ephemeris Table (Pro Telemetry) */}
+              {proTelemetry && (
+                <>
               <div className="celestial-glass rounded-xl p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
@@ -1224,6 +1441,8 @@ export default function App() {
                   </div>
                 </div>
               </div>
+                </>
+              )}
             </section>
           </div>
         )}
@@ -1291,11 +1510,26 @@ export default function App() {
 
                   <button
                     type="button"
-                    onClick={() => handleDrawSpread(spreadType)}
+                    onClick={() => {
+                      setFanMode(false);
+                      handleDrawSpread(spreadType);
+                    }}
                     className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-white/25 bg-black px-4 font-display text-[11px] font-semibold tracking-wider text-white uppercase transition-colors hover:border-cyan-400 hover:text-cyan-300"
                   >
                     <Shuffle className="h-4 w-4" />
                     Shuffle &amp; Draw
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFanMode(!fanMode)}
+                    className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3.5 font-display text-[11px] font-semibold tracking-wider uppercase transition-colors ${
+                      fanMode
+                        ? 'border-cyan-400 bg-cyan-500/20 text-[#67E8F9]'
+                        : 'border-white/20 text-[#CBD2E0] hover:border-white hover:text-white'
+                    }`}
+                  >
+                    Hand-Pick Fan
                   </button>
 
                   <button
@@ -1321,6 +1555,21 @@ export default function App() {
                 </div>
               </div>
             </div>
+
+            {fanMode && (
+              <TarotDeckFan
+                spreadType={spreadType}
+                allowReversals={allowReversals}
+                onCancel={() => setFanMode(false)}
+                onCompleteSpread={(cards) => {
+                  setDrawnCards(cards);
+                  setRevealedIndices(new Set());
+                  setTarotReading(null);
+                  setSynthesisReading(null);
+                  setFanMode(false);
+                }}
+              />
+            )}
 
             {/* Spread Cards Grid */}
             <div className="celestial-glass rounded-xl p-6">

@@ -5,8 +5,13 @@ import {
   type CityPreset,
 } from '../shared/cities.js';
 import type { BirthInput, OracleReadingRequest } from '../shared/types.js';
-import { calculatePanchang } from '../shared/vedicEngine.js';
-import { resolveProvider, runOracleReading, type AiEnvConfig } from './ai.js';
+import { calculateDailyMuhurta, calculatePanchang } from '../shared/vedicEngine.js';
+import {
+  createOracleSseStream,
+  resolveProvider,
+  runOracleReading,
+  type AiEnvConfig,
+} from './ai.js';
 
 export interface ApiResult {
   status: number;
@@ -46,6 +51,7 @@ export function getHealthPayload(env?: AiEnvConfig) {
     configuredProviders: {
       gemini: Boolean(geminiKey),
       openaiCompatible: Boolean(openaiKey || runtimeEnv.AI_BASE_URL),
+      workersAi: Boolean(runtimeEnv.AI),
     },
   };
 }
@@ -109,14 +115,34 @@ export async function resolveGeocodeQuery(
   return { results: localMatches, source: 'presets' };
 }
 
-export function resolvePanchangQuery(dateStr?: string | null, tzStr?: string | null): ApiResult {
+export function resolvePanchangQuery(
+  dateStr?: string | null,
+  tzStr?: string | null,
+  latStr?: string | null,
+  lonStr?: string | null,
+): ApiResult {
   const dateParam = dateStr ? new Date(dateStr) : new Date();
   const tzParam = tzStr !== undefined && tzStr !== null ? Number(tzStr) : 5.5;
-  if (Number.isNaN(dateParam.getTime()) || Number.isNaN(tzParam)) {
-    return { status: 400, body: { error: 'Invalid date or timezone offset.' } };
+  const lat = latStr !== undefined && latStr !== null ? Number(latStr) : 28.6139;
+  const lon = lonStr !== undefined && lonStr !== null ? Number(lonStr) : 77.209;
+  if (
+    Number.isNaN(dateParam.getTime()) ||
+    Number.isNaN(tzParam) ||
+    Number.isNaN(lat) ||
+    Number.isNaN(lon)
+  ) {
+    return { status: 400, body: { error: 'Invalid date, coordinates, or timezone offset.' } };
   }
-  return { status: 200, body: calculatePanchang(dateParam, tzParam) };
+  return {
+    status: 200,
+    body: {
+      ...calculatePanchang(dateParam, tzParam),
+      muhurta: calculateDailyMuhurta(dateParam, lat, lon, tzParam),
+    },
+  };
 }
+
+export { createOracleSseStream };
 
 export function resolveChartPayload(input: BirthInput): ApiResult {
   const validationError = isValidBirthInput(input);

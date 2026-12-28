@@ -84,15 +84,67 @@ describe('Astrum Oracle AI Service', () => {
         throw new Error('connect unused in test');
       }) as WorkerEnvArg['ASSETS']['connect'],
     };
-    const mockEnv: WorkerEnvArg = { ASSETS: mockAssets };
+    const mockAi = {
+      run: async () => ({ response: 'Mock Cloudflare Workers AI Natal Insight.' }),
+    } as unknown as WorkerEnvArg['AI'];
+    const mockEnv: WorkerEnvArg = { ASSETS: mockAssets, AI: mockAi };
 
     const apiRes = await workerHandler.fetch(
       new Request('https://astrum.example/api/health'),
       mockEnv,
     );
     assert.equal(apiRes.status, 200);
-    const json = (await apiRes.json()) as { ok: boolean };
+    const json = (await apiRes.json()) as {
+      ok: boolean;
+      configuredProviders: { workersAi: boolean };
+    };
     assert.equal(json.ok, true);
+    assert.equal(json.configuredProviders.workersAi, true);
+
+    const chartForWorker = calculateNatalChart({
+      name: 'Edge Test',
+      date: '2005-12-17',
+      time: '10:16',
+      city: 'New Delhi',
+      latitude: 28.6139,
+      longitude: 77.209,
+      timezoneOffsetHours: 5.5,
+    });
+    const workersAiRes = await workerHandler.fetch(
+      new Request('https://astrum.example/api/oracle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'natal',
+          tradition: 'western',
+          chart: chartForWorker,
+        }),
+      }),
+      mockEnv,
+    );
+    assert.equal(workersAiRes.status, 200);
+    const workersAiBody = (await workersAiRes.json()) as { engine: string; content: string };
+    assert.equal(workersAiBody.engine, 'cloudflare-workers-ai');
+    assert.ok(workersAiBody.content.includes('Mock Cloudflare Workers AI'));
+
+    const sseRes = await workerHandler.fetch(
+      new Request('https://astrum.example/api/oracle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'natal',
+          tradition: 'western',
+          chart: chartForWorker,
+          stream: true,
+        }),
+      }),
+      mockEnv,
+    );
+    assert.equal(sseRes.status, 200);
+    assert.ok((sseRes.headers.get('content-type') || '').includes('text/event-stream'));
+    const sseText = await sseRes.text();
+    assert.ok(sseText.includes('event: meta'));
+    assert.ok(sseText.includes('event: delta'));
 
     const notFoundApi = await workerHandler.fetch(
       new Request('https://astrum.example/api/unknown'),

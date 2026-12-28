@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CalendarClock, HeartHandshake, Sparkles, SunMoon } from 'lucide-react';
+import { CalendarClock, Clock, HeartHandshake, ShieldCheck, Sparkles, SunMoon } from 'lucide-react';
 import { calculateNatalChart } from '../../shared/astrologyEngine';
 import {
   HOUSE_PLAIN_NAMES,
@@ -16,15 +16,21 @@ import type {
 import {
   calculateAshtakavarga,
   calculateAshtakootaMilan,
+  calculateDailyMuhurta,
   calculateDivisionalChart,
   calculateGochara,
+  calculateMonthlyCalendar,
   calculatePanchang,
+  calculateShadbala,
   calculateVarshaphal,
   calculateVimshottariDasha,
   detectVedicYogas,
   getAntardashasForMahadasha,
   getPratyantardashasForAntardasha,
+  getTimeTestingCheckpoints,
 } from '../../shared/vedicEngine';
+
+const SIGN_ABBR = ['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'];
 import { KundliChartSvg, type KundliStyle } from './KundliChartSvg';
 import { LocationSearchField } from './LocationSearchField';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -106,6 +112,21 @@ export function VedicJyotishTab({
     () => calculatePanchang(new Date(), chart.input.timezoneOffsetHours),
     [chart.input.timezoneOffsetHours],
   );
+  const muhurta = useMemo(
+    () =>
+      calculateDailyMuhurta(
+        new Date(),
+        chart.input.latitude,
+        chart.input.longitude,
+        chart.input.timezoneOffsetHours,
+      ),
+    [chart.input.latitude, chart.input.longitude, chart.input.timezoneOffsetHours],
+  );
+  const shadbala = useMemo(() => calculateShadbala(chart), [chart]);
+  const monthlyCalendar = useMemo(() => calculateMonthlyCalendar(chart, new Date(), 30), [chart]);
+  const [selectedCalIdx, setSelectedCalIdx] = useState(0);
+  const timeCheckpoints = useMemo(() => getTimeTestingCheckpoints(chart), [chart]);
+  const [verifiedCheckpoints, setVerifiedCheckpoints] = useState<Record<string, boolean>>({});
 
   const partnerChart = useMemo(() => {
     const safePartner: BirthInput = {
@@ -286,6 +307,114 @@ export function VedicJyotishTab({
               </p>
             </div>
           </div>
+
+          {/* Drik Panchang Style Muhurta & Choghadiya */}
+          <div className="mt-4 border-t border-white/15 pt-3.5">
+            <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 font-data text-[11px]">
+              <span className="text-[#CBD2E0]">
+                ☀ Rise <strong className="text-white">{muhurta.sunrise}</strong> · Set{' '}
+                <strong className="text-white">{muhurta.sunset}</strong>
+              </span>
+              <span className="text-[#C084FC]">
+                {muhurta.moonPhaseName} ({muhurta.moonIlluminationPct}%)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 text-[11px]">
+              <div className="rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-2.5">
+                <p className="font-data text-[10px] font-semibold text-[#67E8F9] uppercase">
+                  Abhijit Muhurta
+                </p>
+                <p className="font-data mt-0.5 font-semibold text-white">
+                  {muhurta.abhijitMuhurta.startTime}–{muhurta.abhijitMuhurta.endTime}
+                </p>
+              </div>
+              <div className="rounded-lg border border-pink-400/35 bg-pink-500/10 p-2.5">
+                <p className="font-data text-[10px] font-semibold text-pink-300 uppercase">
+                  Rahu Kaal (Avoid)
+                </p>
+                <p className="font-data mt-0.5 font-semibold text-white">
+                  {muhurta.rahuKaal.startTime}–{muhurta.rahuKaal.endTime}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center gap-1.5 font-data text-[10px] text-[#9BA3B8] uppercase">
+                <Clock className="h-3 w-3 text-[#67E8F9]" />
+                <span>Daytime Choghadiya Windows</span>
+              </div>
+              <div className="grid grid-cols-4 gap-1 text-[10px]">
+                {muhurta.choghadiyaDay.map((slot, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded border px-1.5 py-1 text-center ${
+                      slot.favorable
+                        ? 'border-cyan-400/30 bg-cyan-500/10 text-cyan-200'
+                        : 'border-white/10 bg-black/75 text-[#9BA3B8]'
+                    }`}
+                  >
+                    <p className="font-semibold">{slot.name}</p>
+                    <p className="font-data text-[9px] opacity-85">{slot.startTime}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Birth-Time Verification ("Time Testing" inspired by The Pattern & AstroSage) */}
+        <div className="celestial-glass rounded-xl p-5">
+          <div className="mb-3 flex items-center gap-2 border-b border-white/15 pb-2.5">
+            <ShieldCheck className="h-4 w-4 text-[#67E8F9]" />
+            <div>
+              <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
+                Birth-Time Verification
+              </h3>
+              <p className="text-[11px] text-[#9BA3B8]">
+                Check past &amp; active Dasha shifts against real-world life milestones
+              </p>
+            </div>
+          </div>
+          <div className="space-y-2.5 text-xs">
+            {timeCheckpoints.map((cp) => {
+              const checked = Boolean(verifiedCheckpoints[cp.period]);
+              return (
+                <div
+                  key={`${cp.period}-${cp.startDate}`}
+                  className={`rounded-lg border p-3 ${
+                    cp.isCurrent
+                      ? 'border-cyan-400/40 bg-cyan-500/10'
+                      : 'border-white/10 bg-black/80'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-white">{cp.period}</span>
+                    <span className="font-data text-[10px] text-[#C084FC]">
+                      {cp.startDate.slice(0, 7)} → {cp.endDate.slice(0, 7)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#CBD2E0]">{cp.promptQuestion}</p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setVerifiedCheckpoints((prev) => ({
+                        ...prev,
+                        [cp.period]: !prev[cp.period],
+                      }))
+                    }
+                    className={`mt-2 cursor-pointer rounded border px-2.5 py-1 font-data text-[10px] transition-colors ${
+                      checked
+                        ? 'border-cyan-400 bg-cyan-400/20 text-cyan-200'
+                        : 'border-white/20 text-[#9BA3B8] hover:border-white/40 hover:text-white'
+                    }`}
+                  >
+                    {checked ? '✓ Confirmed Match' : 'Mark as Matched'}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -442,7 +571,7 @@ export function VedicJyotishTab({
               {gochara.transits.map((g) => (
                 <div
                   key={g.planet}
-                  className="flex items-center justify-between rounded-lg border border-white/10 bg-black/75 px-2.5 py-1.5"
+                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/75 px-2.5 py-1.5"
                 >
                   <span className="text-white">
                     {g.planet} <span className="text-[#9BA3B8]">in {g.currentSign.split(' ')[0]}</span>
@@ -452,7 +581,7 @@ export function VedicJyotishTab({
                       g.favorable ? 'text-cyan-300' : 'text-pink-300'
                     }`}
                   >
-                    M:H{g.houseFromMoon} · L:H{g.houseFromLagna}
+                    M:H{g.houseFromMoon} · {g.bindus ?? 4}/8B
                   </span>
                 </div>
               ))}
@@ -500,9 +629,9 @@ export function VedicJyotishTab({
               <thead>
                 <tr className="border-b border-white/15 text-[#9BA3B8]">
                   <th className="py-1.5 pr-2 text-left font-sans">Planet</th>
-                  {ashtakavarga.signs.map((s) => (
-                    <th key={s} className="px-1 py-1.5">
-                      {s.slice(0, 2)}
+                  {ashtakavarga.signs.map((s, idx) => (
+                    <th key={s} className="px-1 py-1.5" title={s}>
+                      {SIGN_ABBR[idx]}
                     </th>
                   ))}
                 </tr>
@@ -546,6 +675,122 @@ export function VedicJyotishTab({
           </p>
         </div>
 
+        {/* Shadbala 6-Fold Planetary Strength */}
+        <div className="celestial-glass rounded-xl p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
+            <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
+              Shadbala Strength (Rupas)
+            </h3>
+            <span className="font-data text-[11px] text-[#9BA3B8]">
+              100%+ exceeds classical Parashari minimum
+            </span>
+          </div>
+          <div className="space-y-2.5">
+            {shadbala.map((item) => (
+              <div key={item.planet} className="space-y-1 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-white">
+                    {item.planet}{' '}
+                    <span className="font-data text-[10px] text-[#9BA3B8]">
+                      (S:{item.sthanaBala} D:{item.digBala} K:{item.kalaBala} C:{item.chestaBala})
+                    </span>
+                  </span>
+                  <span className="font-data text-[11px]">
+                    <strong
+                      className={
+                        item.status === 'Strong'
+                          ? 'text-cyan-300'
+                          : item.status === 'Balanced'
+                            ? 'text-white'
+                            : 'text-pink-300'
+                      }
+                    >
+                      {item.totalRupas}
+                    </strong>{' '}
+                    <span className="text-[#9BA3B8]">/ {item.requiredRupas} ({item.percentage}%)</span>
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className={`h-full rounded-full ${
+                      item.status === 'Strong'
+                        ? 'bg-gradient-to-r from-cyan-400 to-purple-400'
+                        : item.status === 'Balanced'
+                          ? 'bg-white/75'
+                          : 'bg-pink-400/80'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.round((item.percentage / 140) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* 30-Day Opportunity & Caution Calendar Matrix */}
+        <div className="celestial-glass rounded-xl p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
+            <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
+              30-Day Transit &amp; Tara Heatmap
+            </h3>
+            <div className="flex items-center gap-2 font-data text-[10px]">
+              <span className="rounded bg-cyan-500/20 px-2 py-0.5 text-cyan-300">Golden</span>
+              <span className="rounded bg-white/10 px-2 py-0.5 text-[#CBD2E0]">Balanced</span>
+              <span className="rounded bg-pink-500/20 px-2 py-0.5 text-pink-300">Mindful</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-6">
+            {monthlyCalendar.map((day, idx) => {
+              const selected = idx === selectedCalIdx;
+              const style =
+                day.dayRating === 'Golden'
+                  ? 'border-cyan-400/45 bg-cyan-500/15 text-cyan-200'
+                  : day.dayRating === 'Mindful'
+                    ? 'border-pink-400/40 bg-pink-500/10 text-pink-200'
+                    : 'border-white/15 bg-black/75 text-[#CBD2E0]';
+              return (
+                <button
+                  key={day.date}
+                  type="button"
+                  onClick={() => setSelectedCalIdx(idx)}
+                  className={`cursor-pointer rounded-lg border p-1.5 text-left transition-colors ${style} ${
+                    selected ? 'ring-2 ring-white' : 'hover:border-white/45'
+                  }`}
+                >
+                  <div className="flex items-center justify-between font-data text-[10px]">
+                    <span className="font-semibold">{day.dayLabel}</span>
+                    {day.exactPeaks.length > 0 && <span className="text-[#FBBF24]">★</span>}
+                  </div>
+                  <p className="mt-0.5 truncate text-[9px] opacity-85">
+                    {day.taraName} · {day.moonBindus}B
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {monthlyCalendar[selectedCalIdx] && (
+            <div className="mt-3 rounded-lg border border-white/15 bg-black/90 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-[#67E8F9]">
+                  {monthlyCalendar[selectedCalIdx].date} · {monthlyCalendar[selectedCalIdx].dayRating} Day
+                </strong>
+                <span className="font-data text-[10px] text-[#C084FC]">
+                  Moon in {monthlyCalendar[selectedCalIdx].moonSign} (H{monthlyCalendar[selectedCalIdx].moonHouseFromMoon}) ·{' '}
+                  {monthlyCalendar[selectedCalIdx].moonBindus}/8 Bindus
+                </span>
+              </div>
+              <p className="mt-1 text-[#CBD2E0]">{monthlyCalendar[selectedCalIdx].summary}</p>
+              {monthlyCalendar[selectedCalIdx].exactPeaks.length > 0 && (
+                <p className="mt-1 font-data text-[10px] text-[#FBBF24]">
+                  Exact Sky Peak: {monthlyCalendar[selectedCalIdx].exactPeaks.join(' | ')}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Kundli Milan (36-Point Ashtakoota) */}
         <div className="celestial-glass rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
@@ -561,7 +806,7 @@ export function VedicJyotishTab({
           </div>
 
           {/* Partner Form */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <div>
               <label className="block text-[10px] text-[#A3ACBE]">Load Profile</label>
               <select
@@ -599,32 +844,33 @@ export function VedicJyotishTab({
               />
             </div>
             <div>
-              <label className="block text-[10px] text-[#A3ACBE]">Time &amp; Place</label>
-              <div className="mt-1 flex gap-1.5">
-                <input
-                  type="time"
-                  value={partnerInput.time}
-                  onChange={(e) => setPartnerInput({ ...partnerInput, time: e.target.value })}
-                  className="min-h-[38px] w-24 rounded-lg border border-white/20 bg-black px-2 font-data text-xs text-white"
+              <label className="block text-[10px] text-[#A3ACBE]">Birth Time (24h)</label>
+              <input
+                type="time"
+                value={partnerInput.time}
+                onChange={(e) => setPartnerInput({ ...partnerInput, time: e.target.value })}
+                className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 font-data text-xs text-white"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[10px] text-[#A3ACBE]">Birth Place</label>
+              <div className="mt-1">
+                <LocationSearchField
+                  compact
+                  value={partnerInput.city}
+                  date={partnerInput.date}
+                  time={partnerInput.time}
+                  placeholder="Search partner city..."
+                  onSelect={(place) =>
+                    setPartnerInput({
+                      ...partnerInput,
+                      city: place.name,
+                      latitude: place.latitude,
+                      longitude: place.longitude,
+                      timezoneOffsetHours: place.timezoneOffsetHours,
+                    })
+                  }
                 />
-                <div className="flex-1">
-                  <LocationSearchField
-                    compact
-                    value={partnerInput.city}
-                    date={partnerInput.date}
-                    time={partnerInput.time}
-                    placeholder="City..."
-                    onSelect={(place) =>
-                      setPartnerInput({
-                        ...partnerInput,
-                        city: place.name,
-                        latitude: place.latitude,
-                        longitude: place.longitude,
-                        timezoneOffsetHours: place.timezoneOffsetHours,
-                      })
-                    }
-                  />
-                </div>
               </div>
             </div>
           </div>

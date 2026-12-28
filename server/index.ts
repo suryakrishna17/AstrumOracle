@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { existsSync } from 'node:fs';
 import type { BirthInput, OracleReadingRequest } from '../shared/types.js';
 import {
+  createOracleSseStream,
   getHealthPayload,
   resolveChartPayload,
   resolveGeocodeQuery,
@@ -34,6 +35,8 @@ export function createApp() {
     const result = resolvePanchangQuery(
       req.query.date ? String(req.query.date) : null,
       req.query.tz !== undefined ? String(req.query.tz) : null,
+      req.query.lat !== undefined ? String(req.query.lat) : null,
+      req.query.lon !== undefined ? String(req.query.lon) : null,
     );
     res.status(result.status).json(result.body);
   });
@@ -44,7 +47,28 @@ export function createApp() {
   });
 
   app.post('/api/oracle', async (req, res) => {
-    const result = await resolveOraclePayload(req.body as OracleReadingRequest);
+    const body = req.body as OracleReadingRequest;
+    if (body?.stream) {
+      if (!body?.mode || !body?.tradition) {
+        res.status(400).json({ error: 'Missing mode or tradition in oracle request.' });
+        return;
+      }
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      const stream = createOracleSseStream(body);
+      const reader = stream.getReader();
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          res.write(value);
+        }
+      } finally {
+        res.end();
+      }
+      return;
+    }
+    const result = await resolveOraclePayload(body);
     res.status(result.status).json(result.body);
   });
 
@@ -58,10 +82,10 @@ export function createApp() {
     path.dirname(fileURLToPath(import.meta.url)),
     '../../dist',
   );
-  const distPath = existsSync(cwdDist)
-    ? cwdDist
-    : existsSync(cfAssetsDist)
-      ? cfAssetsDist
+  const distPath = existsSync(cfAssetsDist)
+    ? cfAssetsDist
+    : existsSync(cwdDist)
+      ? cwdDist
       : relativeDist;
   if (existsSync(distPath)) {
     app.use(express.static(distPath));

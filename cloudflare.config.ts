@@ -24,6 +24,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
+      AI: bindings.ai({ dev: { remote: true } }),
     },
   },
 });

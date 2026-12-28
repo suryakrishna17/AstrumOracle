@@ -289,12 +289,20 @@ async function callOpenAiCompatible(
   return reply;
 }
 
+export const WORKERS_AI_DEFAULT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+
+export interface WorkersAiBinding {
+  run: (model: string, input: Record<string, unknown>) => Promise<unknown>;
+}
+
 export interface AiEnvConfig {
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   OPENAI_API_KEY?: string;
   AI_BASE_URL?: string;
   OPENAI_MODEL?: string;
+  WORKERS_AI_MODEL?: string;
+  AI?: WorkersAiBinding;
 }
 
 function getRuntimeEnv(env?: AiEnvConfig): AiEnvConfig {
@@ -322,6 +330,138 @@ export function resolveProvider(aiConfig?: AiConfig, env?: AiEnvConfig) {
     'https://api.openai.com/v1';
 
   return { geminiKey, openaiKey, openaiBase, runtimeEnv };
+}
+
+async function callWorkersAi(
+  ai: WorkersAiBinding,
+  model: string,
+  userPrompt: string,
+  history: Array<{ role: 'user' | 'assistant'; content: string }> = [],
+): Promise<string> {
+  const messages = [
+    { role: 'system', content: SYSTEM_PROMPT },
+    ...history,
+    { role: 'user', content: userPrompt },
+  ];
+  const raw = (await ai.run(model, {
+    messages,
+    temperature: 0.72,
+    max_tokens: 1600,
+  })) as {
+    response?: string;
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+
+  const reply =
+    raw?.response?.trim() ||
+    raw?.choices?.[0]?.message?.content?.trim();
+  if (!reply) throw new Error('Empty response from Cloudflare Workers AI');
+  return reply;
+}
+
+function encodeSseEvent(event: string, data: unknown): Uint8Array {
+  return new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function extractWorkersAiDelta(payloadText: string): string {
+  if (!payloadText || payloadText === '[DONE]') return '';
+  try {
+    const parsed = JSON.parse(payloadText) as {
+      response?: string;
+      choices?: Array<{ delta?: { content?: string } }>;
+    };
+    return parsed.response ?? parsed.choices?.[0]?.delta?.content ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function createOracleSseStream(
+  req: OracleReadingRequest,
+  env?: AiEnvConfig,
+): ReadableStream<Uint8Array> {
+  const resonances =
+    req.chart && req.cards && req.cards.length > 0
+      ? findAstroTarotResonances(req.chart, req.cards, req.tradition)
+      : [];
+  const pref = req.aiConfig?.provider ?? 'auto';
+  const { geminiKey, openaiKey, runtimeEnv } = resolveProvider(req.aiConfig, env);
+
+  return new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const sendMeta = (engine: OracleReadingResponse['engine'], modelUsed: string) => {
+        controller.enqueue(encodeSseEvent('meta', { engine, modelUsed, resonances }));
+      };
+      const sendDelta = (text: string) => {
+        if (text) controller.enqueue(encodeSseEvent('delta', { text }));
+      };
+
+      try {
+        // Stream directly via Cloudflare Workers AI when active and no explicit API key overrides
+        const canUseWorkersAi =
+          Boolean(runtimeEnv.AI) &&
+          (pref === 'workers-ai' || (pref === 'auto' && !geminiKey && !openaiKey && !req.aiConfig?.baseUrl));
+
+        if (canUseWorkersAi && runtimeEnv.AI) {
+          const model =
+            req.aiConfig?.model?.trim() ||
+            runtimeEnv.WORKERS_AI_MODEL?.trim() ||
+            WORKERS_AI_DEFAULT_MODEL;
+          const userPrompt = buildUserPrompt(req, resonances);
+          const messages = [
+            { role: 'system', content: SYSTEM_PROMPT },
+            ...(req.history ?? []),
+            { role: 'user', content: userPrompt },
+          ];
+          const aiStream = await runtimeEnv.AI.run(model, {
+            messages,
+            stream: true,
+            temperature: 0.72,
+            max_tokens: 1600,
+          });
+
+          if (aiStream instanceof ReadableStream) {
+            sendMeta('cloudflare-workers-ai', model);
+            const reader = (aiStream as ReadableStream<Uint8Array>).getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split(/\r?\n/);
+              buffer = lines.pop() ?? '';
+              for (const line of lines) {
+                const trimmed = line.trim();
+                if (!trimmed.startsWith('data:')) continue;
+                sendDelta(extractWorkersAiDelta(trimmed.slice(5).trim()));
+              }
+            }
+            controller.enqueue(encodeSseEvent('done', {}));
+            controller.close();
+            return;
+          }
+        }
+
+        // Unified non-native-stream path (Gemini / OpenAI-compatible / Local Celestial fallback)
+        const result = await runOracleReading(req, env);
+        sendMeta(result.engine, result.modelUsed);
+        const chunks = result.content.match(/.{1,64}(\s|$)|\S+/g) ?? [result.content];
+        for (const chunk of chunks) {
+          sendDelta(chunk);
+        }
+        controller.enqueue(encodeSseEvent('done', {}));
+        controller.close();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Streaming oracle failed.';
+        const local = generateLocalOracleReading(req);
+        sendMeta('local-celestial', 'Local Celestial Engine (Fallback)');
+        sendDelta(`${local.content}\n\n> *Stream fallback notice: ${msg}*`);
+        controller.enqueue(encodeSseEvent('done', {}));
+        controller.close();
+      }
+    },
+  });
 }
 
 export async function runOracleReading(
@@ -359,6 +499,15 @@ export async function runOracleReading(
       const model = req.aiConfig?.model?.trim() || runtimeEnv.OPENAI_MODEL || 'gpt-4o-mini';
       const content = await callOpenAiCompatible(openaiKey, openaiBase, model, userPrompt, history);
       return { content, engine: 'openai-compatible', modelUsed: model, resonances };
+    }
+
+    if ((pref === 'workers-ai' || pref === 'auto') && runtimeEnv.AI) {
+      const model =
+        req.aiConfig?.model?.trim() ||
+        runtimeEnv.WORKERS_AI_MODEL?.trim() ||
+        WORKERS_AI_DEFAULT_MODEL;
+      const content = await callWorkersAi(runtimeEnv.AI, model, userPrompt, history);
+      return { content, engine: 'cloudflare-workers-ai', modelUsed: model, resonances };
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown AI error';

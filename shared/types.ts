@@ -88,7 +88,72 @@ export interface GocharaTransit {
   houseFromMoon: number;
   houseFromLagna: number;
   favorable: boolean;
+  bindus?: number;
   note: string;
+}
+
+export interface MuhurtaWindow {
+  name: string;
+  startTime: string;
+  endTime: string;
+  quality: 'Auspicious' | 'Neutral' | 'Inauspicious';
+  note: string;
+}
+
+export interface ChoghadiyaSlot {
+  name: 'Amrit' | 'Shubh' | 'Labh' | 'Char' | 'Rog' | 'Kaal' | 'Udveg';
+  startTime: string;
+  endTime: string;
+  favorable: boolean;
+}
+
+export interface DailyMuhurtaSummary {
+  sunrise: string;
+  sunset: string;
+  moonPhaseName: string;
+  moonIlluminationPct: number;
+  rahuKaal: MuhurtaWindow;
+  yamaganda: MuhurtaWindow;
+  gulikaKaal: MuhurtaWindow;
+  abhijitMuhurta: MuhurtaWindow;
+  choghadiyaDay: ChoghadiyaSlot[];
+}
+
+export interface ShadbalaItem {
+  planet: string;
+  sthanaBala: number;
+  digBala: number;
+  kalaBala: number;
+  chestaBala: number;
+  naisargikaBala: number;
+  drikBala: number;
+  totalRupas: number;
+  requiredRupas: number;
+  percentage: number;
+  status: 'Strong' | 'Balanced' | 'Needs Support';
+}
+
+export interface MonthlyCalendarDay {
+  date: string;
+  dayLabel: string;
+  taraName: string;
+  taraQuality: 'Auspicious' | 'Mixed' | 'Caution';
+  moonSign: string;
+  moonHouseFromMoon: number;
+  moonBindus: number;
+  exactPeaks: string[];
+  dayRating: 'Golden' | 'Balanced' | 'Mindful';
+  summary: string;
+}
+
+export interface TimeTestingCheckpoint {
+  period: string;
+  startDate: string;
+  endDate: string;
+  theme: string;
+  promptQuestion: string;
+  isCurrent: boolean;
+  isPast: boolean;
 }
 
 export interface AshtakavargaTable {
@@ -230,7 +295,7 @@ export interface DrawnTarotCard {
 }
 
 export interface AiConfig {
-  provider: 'auto' | 'gemini' | 'openai-compatible' | 'local';
+  provider: 'auto' | 'gemini' | 'openai-compatible' | 'workers-ai' | 'local';
   apiKey?: string;
   baseUrl?: string;
   model?: string;
@@ -262,11 +327,12 @@ export interface OracleReadingRequest {
   question?: string;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   aiConfig?: AiConfig;
+  stream?: boolean;
 }
 
 export interface OracleReadingResponse {
   content: string;
-  engine: 'gemini' | 'openai-compatible' | 'local-celestial';
+  engine: 'gemini' | 'openai-compatible' | 'cloudflare-workers-ai' | 'local-celestial';
   modelUsed: string;
   resonances?: string[];
 }

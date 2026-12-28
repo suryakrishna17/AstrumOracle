@@ -1,6 +1,7 @@
 import type { BirthInput, OracleReadingRequest } from '../shared/types.js';
-import type { AiEnvConfig } from '../server/ai.js';
+import type { AiEnvConfig, WorkersAiBinding } from '../server/ai.js';
 import {
+  createOracleSseStream,
   getHealthPayload,
   resolveChartPayload,
   resolveGeocodeQuery,
@@ -20,6 +21,8 @@ function extractAiEnv(env: Cloudflare.Env): AiEnvConfig {
     OPENAI_API_KEY: readStr('OPENAI_API_KEY'),
     AI_BASE_URL: readStr('AI_BASE_URL'),
     OPENAI_MODEL: readStr('OPENAI_MODEL'),
+    WORKERS_AI_MODEL: readStr('WORKERS_AI_MODEL'),
+    AI: env.AI as WorkersAiBinding | undefined,
   };
 }
 
@@ -93,6 +96,8 @@ export default {
         const result = resolvePanchangQuery(
           searchParams.get('date'),
           searchParams.get('tz'),
+          searchParams.get('lat'),
+          searchParams.get('lon'),
         );
         return jsonResponse(result.body, result.status);
       }
@@ -105,6 +110,18 @@ export default {
 
       if (pathname === '/api/oracle' && request.method === 'POST') {
         const body = await readJsonBody<OracleReadingRequest>(request);
+        if (body?.stream) {
+          if (!body?.mode || !body?.tradition) {
+            return jsonResponse({ error: 'Missing mode or tradition in oracle request.' }, 400);
+          }
+          return new Response(createOracleSseStream(body, aiEnv), {
+            headers: {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache',
+              'Access-Control-Allow-Origin': '*',
+            },
+          });
+        }
         const result = await resolveOraclePayload(body, aiEnv);
         return jsonResponse(result.body, result.status);
       }

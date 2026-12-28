@@ -7,6 +7,7 @@ interface HealthStatus {
   configuredProviders: {
     gemini: boolean;
     openaiCompatible: boolean;
+    workersAi?: boolean;
   };
 }
 
@@ -86,6 +87,14 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               OpenAI-Compatible `.env`:{' '}
               {health?.configuredProviders.openaiCompatible ? 'Configured' : 'Not set'}
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2
+                className={`h-3.5 w-3.5 ${
+                  health?.configuredProviders.workersAi ? 'text-cyan-400' : 'text-slate-500'
+                }`}
+              />
+              Cloudflare Workers AI: {health?.configuredProviders.workersAi ? 'Active (Edge)' : 'Local only'}
+            </span>
           </div>
         </div>
 
@@ -103,7 +112,8 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               }
               className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 text-sm text-white focus:border-[#22D3EE] focus:outline-none"
             >
-              <option value="auto">Auto (Server .env → Local Celestial Fallback)</option>
+              <option value="auto">Auto (Env Key → Cloudflare Workers AI → Local Fallback)</option>
+              <option value="workers-ai">Cloudflare Workers AI (Gemma 4 Edge Model)</option>
               <option value="gemini">Google Gemini API</option>
               <option value="openai-compatible">OpenAI-Compatible (OpenAI / OpenRouter / Ollama)</option>
               <option value="local">Local Celestial Engine Only (Offline)</option>
