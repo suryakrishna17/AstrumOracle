@@ -2,9 +2,13 @@ import { useMemo, useState } from 'react';
 import { CalendarClock, Clock, HeartHandshake, ShieldCheck, Sparkles, SunMoon } from 'lucide-react';
 import { calculateNatalChart } from '../../shared/astrologyEngine';
 import {
-  HOUSE_PLAIN_NAMES,
   deduceAshtakavargaStory,
+  deduceDashaPrediction,
   deduceDivisionalStory,
+  deduceGocharaRowMeaning,
+  deduceMilanMeaning,
+  deducePanchangAndMuhurtaMeaning,
+  deduceShadbalaMeaning,
 } from '../../shared/chartDeduction';
 import type {
   BirthInput,
@@ -58,6 +62,7 @@ export function VedicJyotishTab({
   const [division, setDivision] = useState<'D1' | 'D9' | 'D10' | 'SR'>('D1');
   const [selectedMaha, setSelectedMaha] = useState<DashaPeriod | null>(null);
   const [selectedAntar, setSelectedAntar] = useState<DashaPeriod | null>(null);
+  const [selectedPratyantar, setSelectedPratyantar] = useState<DashaPeriod | null>(null);
 
   // Partner Birth Input for Kundli Milan
   const [partnerInput, setPartnerInput] = useState<BirthInput>({
@@ -104,6 +109,13 @@ export function VedicJyotishTab({
     () => getPratyantardashasForAntardasha(activeAntar),
     [activeAntar],
   );
+  const activePratyantar =
+    selectedPratyantar ?? pratyantardashas.find((p) => p.isCurrent) ?? pratyantardashas[0] ?? null;
+
+  const dashaPrediction = useMemo(
+    () => deduceDashaPrediction(chart, activeMaha, activeAntar, activePratyantar),
+    [chart, activeMaha, activeAntar, activePratyantar],
+  );
 
   const gochara = useMemo(() => calculateGochara(chart), [chart]);
   const yogas = useMemo(() => detectVedicYogas(chart), [chart]);
@@ -122,7 +134,12 @@ export function VedicJyotishTab({
       ),
     [chart.input.latitude, chart.input.longitude, chart.input.timezoneOffsetHours],
   );
+  const panchangMeaning = useMemo(
+    () => deducePanchangAndMuhurtaMeaning(panchang, muhurta),
+    [panchang, muhurta],
+  );
   const shadbala = useMemo(() => calculateShadbala(chart), [chart]);
+  const shadbalaMeaning = useMemo(() => deduceShadbalaMeaning(shadbala), [shadbala]);
   const monthlyCalendar = useMemo(() => calculateMonthlyCalendar(chart, new Date(), 30), [chart]);
   const [selectedCalIdx, setSelectedCalIdx] = useState(0);
   const timeCheckpoints = useMemo(() => getTimeTestingCheckpoints(chart), [chart]);
@@ -142,6 +159,10 @@ export function VedicJyotishTab({
   const milan = useMemo(
     () => calculateAshtakootaMilan(chart, partnerChart),
     [chart, partnerChart],
+  );
+  const milanMeaning = useMemo(
+    () => deduceMilanMeaning(milan, chart.input.name, partnerInput.name),
+    [milan, chart.input.name, partnerInput.name],
   );
   const [milanError, setMilanError] = useState<string | null>(null);
 
@@ -360,6 +381,19 @@ export function VedicJyotishTab({
                 ))}
               </div>
             </div>
+
+            <div className="mt-3 space-y-1.5 rounded-lg border border-cyan-400/25 bg-black/80 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
+              <p className="font-data text-[10px] font-semibold text-[#67E8F9] uppercase">
+                Plain-English Daily Guide
+              </p>
+              <p>{panchangMeaning.summary}</p>
+              <p>
+                <strong className="text-cyan-300">Best Window:</strong> {panchangMeaning.bestWindowTip}
+              </p>
+              <p>
+                <strong className="text-pink-300">Timing Note:</strong> {panchangMeaning.avoidTip}
+              </p>
+            </div>
           </div>
         </div>
 
@@ -435,42 +469,67 @@ export function VedicJyotishTab({
           </div>
 
           <div className="mt-4 rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-3.5 text-xs">
-            <p className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
-              Currently Running Planetary Period
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
+                {selectedMaha || selectedAntar || selectedPratyantar
+                  ? 'Selected Planetary Period & Event Forecast'
+                  : 'Currently Running Planetary Period & Event Forecast'}
+              </p>
+              {(selectedMaha || selectedAntar || selectedPratyantar) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMaha(null);
+                    setSelectedAntar(null);
+                    setSelectedPratyantar(null);
+                  }}
+                  className="cursor-pointer font-data text-[10px] text-cyan-200 underline hover:text-white"
+                >
+                  Jump to Current Active Period
+                </button>
+              )}
+            </div>
             <p className="mt-1 text-sm font-semibold text-white">
-              {dasha.currentMahadasha.lord} Mahadasha{' '}
+              {activeMaha.lord} Mahadasha{' '}
               <span className="font-data text-xs font-normal text-[#CBD2E0]">
-                ({dasha.currentMahadasha.startDate} → {dasha.currentMahadasha.endDate})
+                ({activeMaha.startDate} → {activeMaha.endDate})
               </span>
             </p>
             <p className="mt-0.5 text-xs text-[#67E8F9]">
-              {dasha.currentAntardasha.lord} Antardasha{' '}
+              {activeAntar.lord} Antardasha{' '}
               <span className="font-data text-[11px] text-[#CBD2E0]">
-                ({dasha.currentAntardasha.startDate} → {dasha.currentAntardasha.endDate})
+                ({activeAntar.startDate} → {activeAntar.endDate})
               </span>
             </p>
-            <p className="mt-0.5 text-xs text-[#C084FC]">
-              {dasha.currentPratyantardasha.lord} Pratyantardasha{' '}
-              <span className="font-data text-[11px] text-[#CBD2E0]">
-                ({dasha.currentPratyantardasha.startDate} → {dasha.currentPratyantardasha.endDate})
-              </span>
-            </p>
-            <p className="mt-2 border-t border-white/15 pt-2 text-[11px] leading-relaxed text-[#CBD2E0]">
-              <strong className="text-white">Plain-English Meaning:</strong>{' '}
-              {(() => {
-                const mdP = chart.planets.find((p) => p.planet === dasha.currentMahadasha.lord);
-                const adP = chart.planets.find((p) => p.planet === dasha.currentAntardasha.lord);
-                const mdH = mdP?.houseVedic ?? 1;
-                const adH = adP?.houseVedic ?? 1;
-                return `Your major multi-year chapter (${dasha.currentMahadasha.lord}) focuses on House ${mdH} (${HOUSE_PLAIN_NAMES[mdH].toLowerCase()}), while your current sub-chapter (${dasha.currentAntardasha.lord}) activates House ${adH} (${HOUSE_PLAIN_NAMES[adH].toLowerCase()}).`;
-              })()}
-            </p>
+            {activePratyantar && (
+              <p className="mt-0.5 text-xs text-[#C084FC]">
+                {activePratyantar.lord} Pratyantardasha{' '}
+                <span className="font-data text-[11px] text-[#CBD2E0]">
+                  ({activePratyantar.startDate} → {activePratyantar.endDate})
+                </span>
+              </p>
+            )}
+            <div className="mt-3 space-y-2 border-t border-white/15 pt-2.5 text-[11px] leading-relaxed text-[#CBD2E0]">
+              <p className="text-[#9BA3B8]">{dashaPrediction.whatIsDasha}</p>
+              <p className="font-medium text-white">{dashaPrediction.headline}</p>
+              <div className="space-y-1 rounded-lg border border-white/10 bg-black/65 p-2.5">
+                <p className="font-data text-[10px] font-semibold text-[#67E8F9] uppercase">
+                  What This Period Brings & Predicts
+                </p>
+                {dashaPrediction.likelyEvents.map((ev, i) => (
+                  <p key={i}>• {ev}</p>
+                ))}
+              </div>
+              <p>
+                <strong className="text-pink-300">Watch Out:</strong> {dashaPrediction.watchOut}{' '}
+                <strong className="text-cyan-300">Best Move:</strong> {dashaPrediction.bestMove}
+              </p>
+            </div>
           </div>
 
           {/* 9 Mahadashas */}
           <p className="mt-4 text-[11px] text-[#9BA3B8]">
-            Click any Mahadasha → Antardasha to drill down to exact Pratyantardasha dates:
+            Click any Mahadasha → Antardasha → Pratyantardasha to see exact dates and what events that window triggers:
           </p>
           <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-9">
             {dasha.mahadashas.map((m) => {
@@ -483,6 +542,7 @@ export function VedicJyotishTab({
                   onClick={() => {
                     setSelectedMaha(m);
                     setSelectedAntar(null);
+                    setSelectedPratyantar(null);
                   }}
                   className={`min-h-[54px] cursor-pointer rounded-lg border p-2 text-center transition-colors ${
                     isSelected
@@ -514,7 +574,10 @@ export function VedicJyotishTab({
                   <button
                     key={`${a.lord}-${a.startDate}`}
                     type="button"
-                    onClick={() => setSelectedAntar(a)}
+                    onClick={() => {
+                      setSelectedAntar(a);
+                      setSelectedPratyantar(null);
+                    }}
                     className={`flex cursor-pointer items-center justify-between rounded-lg border px-2.5 py-2 text-[11px] transition-colors ${
                       isAntarSelected
                         ? 'border-white bg-white text-black font-semibold'
@@ -538,22 +601,37 @@ export function VedicJyotishTab({
           {/* Pratyantardasha Sub-periods */}
           <div className="mt-4">
             <h4 className="font-data text-xs font-semibold text-[#C084FC] uppercase">
-              {activeMaha.lord} / {activeAntar.lord} → Pratyantardasha Windows
+              {activeMaha.lord} / {activeAntar.lord} → Pratyantardasha Windows (Click to Preview Events)
             </h4>
             <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-              {pratyantardashas.map((p) => (
-                <div
-                  key={`${p.lord}-${p.startDate}`}
-                  className={`flex items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] ${
-                    p.isCurrent
-                      ? 'border-purple-400/60 bg-purple-500/20 text-white'
-                      : 'border-white/10 bg-black/65 text-[#A3ACBE]'
-                  }`}
-                >
-                  <span className="font-medium">{p.lord}</span>
-                  <span className="font-data text-[10px]">{p.startDate}</span>
-                </div>
-              ))}
+              {pratyantardashas.map((p) => {
+                const isPratyantarSelected =
+                  activePratyantar?.lord === p.lord &&
+                  activePratyantar?.startDate === p.startDate;
+                return (
+                  <button
+                    key={`${p.lord}-${p.startDate}`}
+                    type="button"
+                    onClick={() => setSelectedPratyantar(p)}
+                    className={`flex cursor-pointer items-center justify-between rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
+                      isPratyantarSelected
+                        ? 'border-white bg-white font-semibold text-black'
+                        : p.isCurrent
+                          ? 'border-purple-400/60 bg-purple-500/20 text-white'
+                          : 'border-white/10 bg-black/65 text-[#A3ACBE] hover:border-white/30 hover:text-white'
+                    }`}
+                  >
+                    <span className="font-medium">{p.lord}</span>
+                    <span
+                      className={`font-data text-[10px] ${
+                        isPratyantarSelected ? 'text-black/75' : ''
+                      }`}
+                    >
+                      {p.startDate}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -567,22 +645,30 @@ export function VedicJyotishTab({
             <p className="mt-1 text-xs font-medium text-[#67E8F9]">
               {gochara.sadeSatiStatus}
             </p>
-            <div className="mt-3 space-y-1.5 text-xs">
+            <p className="mt-1 text-[11px] leading-relaxed text-[#9BA3B8]">
+              Gochara checks where sky planets sit relative to your birth Moon — showing whether real-world conditions give tailwinds or ask for patience.
+            </p>
+            <div className="mt-3 space-y-2 text-xs">
               {gochara.transits.map((g) => (
                 <div
                   key={g.planet}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-black/75 px-2.5 py-1.5"
+                  className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
                 >
-                  <span className="text-white">
-                    {g.planet} <span className="text-[#9BA3B8]">in {g.currentSign.split(' ')[0]}</span>
-                  </span>
-                  <span
-                    className={`font-data text-[11px] ${
-                      g.favorable ? 'text-cyan-300' : 'text-pink-300'
-                    }`}
-                  >
-                    M:H{g.houseFromMoon} · {g.bindus ?? 4}/8B
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-white">
+                      {g.planet} <span className="text-[#9BA3B8]">in {g.currentSign.split(' ')[0]}</span>
+                    </span>
+                    <span
+                      className={`font-data text-[11px] ${
+                        g.favorable ? 'text-cyan-300' : 'text-pink-300'
+                      }`}
+                    >
+                      M:H{g.houseFromMoon} · {g.bindus ?? 4}/8B
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
+                    {deduceGocharaRowMeaning(g)}
+                  </p>
                 </div>
               ))}
             </div>
@@ -725,6 +811,9 @@ export function VedicJyotishTab({
               </div>
             ))}
           </div>
+          <p className="mt-3 rounded-lg border border-cyan-400/25 bg-black/75 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
+            <strong className="text-[#67E8F9]">What This Means:</strong> {shadbalaMeaning}
+          </p>
         </div>
 
         {/* 30-Day Opportunity & Caution Calendar Matrix */}
@@ -889,6 +978,11 @@ export function VedicJyotishTab({
               )
             </span>
           </div>
+
+          <p className="mt-2.5 rounded-lg border border-cyan-400/25 bg-black/75 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
+            <strong className="text-[#67E8F9]">Plain-English Compatibility Readout:</strong>{' '}
+            {milanMeaning}
+          </p>
 
           {/* 8 Kootas Table */}
           <div className="mt-3 overflow-x-auto">

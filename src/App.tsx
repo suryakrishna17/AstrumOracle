@@ -20,8 +20,10 @@ import {
 import { calculateNatalChart, formatDegree } from '../shared/astrologyEngine';
 import {
   HOUSE_PLAIN_NAMES,
+  deduceAspectMeaning,
   deduceChartScenario,
   deducePlanetMeaning,
+  deduceUpcomingPeakPrediction,
 } from '../shared/chartDeduction';
 import { findAstroTarotResonances } from '../shared/synthesisEngine';
 import { drawTarotSpread, SPREAD_DEFINITIONS } from '../shared/tarotDeck';
@@ -910,6 +912,9 @@ export default function App() {
                       aria-label="Scrub transit sky date offset in days"
                       className="mt-1.5 w-full accent-[#22D3EE]"
                     />
+                    <p className="mt-1 text-[10px] leading-snug text-[#A3ACBE]">
+                      Inner markers = your lifelong birth positions; outer cyan markers = sky planets on the selected date. Slide ahead to see where cosmic energy shifts over the next 90 days.
+                    </p>
                   </div>
                 )}
 
@@ -1398,13 +1403,18 @@ export default function App() {
                     {chart.aspects.slice(0, 6).map((a, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between rounded-lg border border-white/10 bg-black/75 px-3 py-2"
+                        className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
                       >
-                        <span className="text-white">
-                          {a.planetA} <span className="text-[#67E8F9]">{a.aspectName}</span>{' '}
-                          {a.planetB}
-                        </span>
-                        <span className="font-data text-[11px] text-[#9BA3B8]">{a.orb}°</span>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-white">
+                            {a.planetA} <span className="text-[#67E8F9]">{a.aspectName}</span>{' '}
+                            {a.planetB}
+                          </span>
+                          <span className="font-data text-[11px] text-[#9BA3B8]">{a.orb}°</span>
+                        </div>
+                        <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
+                          {deduceAspectMeaning(a)}
+                        </p>
                       </div>
                     ))}
                   </div>
@@ -1424,13 +1434,18 @@ export default function App() {
                       chart.upcomingTransits.slice(0, 6).map((u, idx) => (
                         <div
                           key={idx}
-                          className="flex items-center justify-between rounded-lg border border-white/10 bg-black/75 px-3 py-2"
+                          className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
                         >
-                          <span className="text-[#CBD2E0]">
-                            <strong className="font-data text-[#67E8F9]">{u.peakDate}</strong> ·{' '}
-                            {u.transitPlanet} {u.aspectName.toLowerCase()} {u.natalPlanet}
-                          </span>
-                          <span className="font-data text-[11px] text-[#9BA3B8]">{u.exactOrb}°</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-white">
+                              <strong className="font-data text-[#67E8F9]">{u.peakDate}</strong> ·{' '}
+                              {u.transitPlanet} {u.aspectName.toLowerCase()} {u.natalPlanet}
+                            </span>
+                            <span className="font-data text-[11px] text-[#9BA3B8]">{u.exactOrb}°</span>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
+                            {deduceUpcomingPeakPrediction(u, tradition)}
+                          </p>
                         </div>
                       ))
                     ) : (

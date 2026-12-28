@@ -1,9 +1,17 @@
 import type {
+  AspectInfo,
   AshtakavargaTable,
   AstrologyTradition,
+  DailyMuhurtaSummary,
+  DashaPeriod,
   DivisionalChart,
+  GocharaTransit,
+  KundliMilanResult,
   NatalChart,
+  PanchangInfo,
   PlanetPosition,
+  ShadbalaItem,
+  UpcomingTransitPeak,
 } from './types.js';
 import {
   calculateGochara,
@@ -290,4 +298,221 @@ export function deduceAshtakavargaStory(
   const weakest = houses[houses.length - 1];
 
   return `Strongest life support: House ${strongest[0].house} (${HOUSE_PLAIN_NAMES[strongest[0].house]}, ${strongest[0].points} pts) and House ${strongest[1].house} (${HOUSE_PLAIN_NAMES[strongest[1].house]}, ${strongest[1].points} pts) naturally bring easier wins when planets transit through them. Lowest support: House ${weakest.house} (${HOUSE_PLAIN_NAMES[weakest.house]}, ${weakest.points} pts) rewards patience and careful planning over rushed risks.`;
+}
+
+// --- Plain-English Predictions & Explanations for Non-Astrologers ---
+
+const DASHA_PLANET_DOMAIN: Record<string, { focus: string; wins: string; test: string }> = {
+  Sun: {
+    focus: 'leadership, career visibility, personal confidence, and authority figures',
+    wins: 'stepping into visible roles, recognition from seniors, and clarifying your long-term ambition',
+    test: 'ego clashes or overworking without resting',
+  },
+  Moon: {
+    focus: 'emotional wellbeing, home/family matters, public rapport, and mental peace',
+    wins: 'deeper intuition, supportive family ties, creative sensitivity, and lifestyle comfort',
+    test: 'mood swings, overthinking, or absorbing stress from others',
+  },
+  Mars: {
+    focus: 'bold initiative, physical drive, competition, property, and decisive execution',
+    wins: 'fast progress on stalled goals, courage under pressure, and technical/athletic momentum',
+    test: 'impatience, sharp speech, or burnout from rushing',
+  },
+  Mercury: {
+    focus: 'communication, learning, commerce, contracts, analytics, and writing',
+    wins: 'skill mastery, smart deals, exams/interviews, networking, and sharp problem-solving',
+    test: 'nervous restlessness or spreading attention too thin',
+  },
+  Jupiter: {
+    focus: 'growth, mentors, higher education, finances, wisdom, and fortunate expansion',
+    wins: 'wise guidance, expanding opportunities, steady prosperity, and long-horizon luck',
+    test: 'overcommitting or assuming luck replaces preparation',
+  },
+  Venus: {
+    focus: 'relationships, marriage/romance, design, comfort, luxury, and creative income',
+    wins: 'warmer partnerships, aesthetic taste, financial ease, and harmonious social life',
+    test: 'overspending on comfort or avoiding difficult conversations',
+  },
+  Saturn: {
+    focus: 'discipline, career restructuring, endurance, long-term foundations, and real responsibility',
+    wins: 'lasting respect, mastery through steady effort, and durable financial/career stability',
+    test: 'delays that test patience or heavy self-criticism when results come slowly',
+  },
+  Rahu: {
+    focus: 'unconventional breakthroughs, ambition, technology, foreign links, and rapid pivots',
+    wins: 'breaking old limits, bold reinvention, and sudden rises in unfamiliar arenas',
+    test: 'chasing illusions, anxiety, or taking shortcuts before verifying facts',
+  },
+  Ketu: {
+    focus: 'inner clarity, research, spiritual insight, specialization, and letting go of dead weight',
+    wins: 'deep mastery behind the scenes, detaching from draining obligations, and sharp intuition',
+    test: 'feeling temporarily disconnected or losing interest in routine rewards',
+  },
+};
+
+const HOUSE_OUTCOME_SHORT: Record<number, string> = {
+  1: 'your personal identity, health, and self-direction',
+  2: 'income, family stability, and how you speak',
+  3: 'courage, communication skills, and self-made effort',
+  4: 'home life, property, mother/family peace, and emotional grounding',
+  5: 'creative projects, study, children/romance, and smart judgment',
+  6: 'daily work routine, overcoming rivals, and health discipline',
+  7: 'marriage, committed partnerships, clients, and public dealings',
+  8: 'deep research, shared money, sudden changes, and inner resilience',
+  9: 'higher learning, travel, mentors, and long-term fortune',
+  10: 'career status, leadership, reputation, and major achievements',
+  11: 'earnings growth, influential networks, and fulfilling big goals',
+  12: 'foreign connections, quiet focus, spiritual rest, and managing expenses',
+};
+
+export interface DashaPredictionDeduction {
+  whatIsDasha: string;
+  headline: string;
+  likelyEvents: string[];
+  watchOut: string;
+  bestMove: string;
+}
+
+export function deduceDashaPrediction(
+  chart: NatalChart,
+  maha: DashaPeriod,
+  antar: DashaPeriod,
+  pratyantar?: DashaPeriod | null,
+): DashaPredictionDeduction {
+  const findPlanet = (lord: string) =>
+    chart.planets.find((p) => p.planet === lord || p.planet.startsWith(lord));
+
+  const mdPlanet = findPlanet(maha.lord);
+  const adPlanet = findPlanet(antar.lord);
+  const pdPlanet = pratyantar ? findPlanet(pratyantar.lord) : undefined;
+
+  const mdHouse = mdPlanet?.houseVedic ?? 1;
+  const adHouse = adPlanet?.houseVedic ?? 1;
+  const pdHouse = pdPlanet?.houseVedic ?? adHouse;
+
+  const mdDomain = DASHA_PLANET_DOMAIN[maha.lord] ?? DASHA_PLANET_DOMAIN.Sun;
+  const adDomain = DASHA_PLANET_DOMAIN[antar.lord] ?? DASHA_PLANET_DOMAIN.Moon;
+  const pdDomain = pratyantar
+    ? (DASHA_PLANET_DOMAIN[pratyantar.lord] ?? adDomain)
+    : undefined;
+
+  const dignityNote =
+    adPlanet && (adPlanet.dignity === 'Exalted' || adPlanet.dignity === 'Own Sign')
+      ? `Because ${antar.lord} is ${adPlanet.dignity} in your birth chart, its results tend to arrive cleanly and strongly.`
+      : adPlanet?.dignity === 'Debilitated'
+        ? `Because ${antar.lord} is Debilitated in your chart, progress here rewards patient preparation rather than shortcuts.`
+        : adPlanet?.retrograde && !antar.lord.includes('Rahu') && !antar.lord.includes('Ketu')
+          ? `Because ${antar.lord} is Retrograde natally, breakthroughs often come after revising or revisiting an earlier plan.`
+          : '';
+
+  const headline = `${maha.lord} sets your big ${maha.years}-year life backdrop around ${HOUSE_OUTCOME_SHORT[mdHouse]}, while ${antar.lord} (${antar.startDate} → ${antar.endDate}) activates ${HOUSE_OUTCOME_SHORT[adHouse]}.`;
+
+  const likelyEvents = [
+    `Main Chapter (${maha.lord} MD): Life pushes you to grow in ${mdDomain.focus}. Expect ongoing developments around House ${mdHouse} (${HOUSE_PLAIN_NAMES[mdHouse].toLowerCase()}).`,
+    `Active Sub-Period (${antar.lord} AD): Concrete events center on ${adDomain.wins}, especially tied to ${HOUSE_OUTCOME_SHORT[adHouse]}. ${dignityNote}`.trim(),
+    pratyantar && pdDomain
+      ? `Short-Term Trigger (${pratyantar.lord} PD · ${pratyantar.startDate} → ${pratyantar.endDate}): Day-to-day mood and quick decisions highlight ${pdDomain.focus} around House ${pdHouse} (${HOUSE_OUTCOME_SHORT[pdHouse]}).`
+      : `Timeline Rhythm: Notice key announcements, conversations, or turning points near the start and midpoint of ${antar.startDate.slice(0, 7)} → ${antar.endDate.slice(0, 7)}.`,
+  ];
+
+  const watchOut = `${maha.lord}–${antar.lord} friction can show up as ${adDomain.test} (alongside ${mdDomain.test}).`;
+  const bestMove = `Lean into ${adDomain.wins} while staying disciplined in ${HOUSE_OUTCOME_SHORT[mdHouse]}.`;
+
+  return {
+    whatIsDasha:
+      'Vimshottari Dasha is your cosmic life calendar: Mahadasha is the multi-year chapter, Antardasha is the active sub-plot for these months, and Pratyantardasha pinpoints week-to-week triggers.',
+    headline,
+    likelyEvents,
+    watchOut,
+    bestMove,
+  };
+}
+
+export function deducePanchangAndMuhurtaMeaning(
+  panchang: PanchangInfo,
+  muhurta: DailyMuhurtaSummary,
+): {
+  summary: string;
+  bestWindowTip: string;
+  avoidTip: string;
+} {
+  const pakshaMeaning =
+    panchang.paksha === 'Shukla'
+      ? 'Waxing Moon (building energy — favors starting, growing, and pitching)'
+      : 'Waning Moon (refining energy — favors finishing, reviewing, decluttering, and healing)';
+
+  const vishtiNote = panchang.karana.includes('Vishti')
+    ? ' Note: Vishti/Bhadra Karana favors routine/research work over signing brand-new deals.'
+    : '';
+
+  return {
+    summary: `Today is ruled by ${panchang.varaLord} (${panchang.vara}) during ${pakshaMeaning}. The Moon in ${panchang.nakshatra} (${panchang.tithiName} Tithi, ${panchang.yoga} Yoga) sets a ${muhurta.moonIlluminationPct}% illuminated ${muhurta.moonPhaseName.toLowerCase()} tone.${vishtiNote}`,
+    bestWindowTip: `Best window for important calls, decisions, or starts: ${muhurta.abhijitMuhurta.startTime}–${muhurta.abhijitMuhurta.endTime} (Abhijit Muhurta), or any Amrit / Shubh / Labh Choghadiya slot.`,
+    avoidTip: `Pause high-stakes purchases or major launches during Rahu Kaal (${muhurta.rahuKaal.startTime}–${muhurta.rahuKaal.endTime}); use it for normal routine tasks.`,
+  };
+}
+
+export function deduceGocharaRowMeaning(g: GocharaTransit): string {
+  const bindus = g.bindus ?? 4;
+  const domain = DASHA_PLANET_DOMAIN[g.planet]?.focus ?? 'everyday momentum';
+  const houseShort = HOUSE_OUTCOME_SHORT[g.houseFromMoon] ?? `House ${g.houseFromMoon}`;
+  if (g.favorable && bindus >= 4) {
+    return `Supportive transit (${bindus}/8 strength) activating ${houseShort}: smooth progress in ${domain}.`;
+  }
+  if (bindus >= 5) {
+    return `Protected by strong personal bindus (${bindus}/8): steady results around ${houseShort} despite minor delays.`;
+  }
+  return `Tests patience (${bindus}/8 strength) around ${houseShort}: slow down and double-check details in ${domain}.`;
+}
+
+export function deduceShadbalaMeaning(shadbala: ShadbalaItem[]): string {
+  const sorted = [...shadbala].sort((a, b) => b.percentage - a.percentage);
+  const strongest = sorted.slice(0, 2);
+  const weakest = sorted[sorted.length - 1];
+  return `Your strongest planetary engines are ${strongest[0].planet} (${strongest[0].percentage}%) and ${strongest[1].planet} (${strongest[1].percentage}%) — efforts tied to them convert naturally into results. ${weakest.planet} (${weakest.percentage}%) is lower in raw strength, meaning consistency and patience matter most for ${DASHA_PLANET_DOMAIN[weakest.planet]?.focus ?? 'its themes'}.`;
+}
+
+export function deduceMilanMeaning(
+  milan: KundliMilanResult,
+  nameA: string,
+  nameB: string,
+): string {
+  const strong = milan.kootas.filter((k) => k.points >= k.maxPoints * 0.7).map((k) => k.name);
+  const low = milan.kootas.filter((k) => k.points === 0).map((k) => `${k.name} (${k.note.toLowerCase()})`);
+  const doshaNote =
+    milan.mangalDoshaA.hasDosha === milan.mangalDoshaB.hasDosha
+      ? 'Mars temperament is balanced between both charts.'
+      : `One chart carries Mangal Dosha (${milan.mangalDoshaA.hasDosha ? nameA : nameB}), which mainly highlights differences in conflict style or directness — honest communication bridges this easily.`;
+
+  return `At ${milan.totalPoints}/36 Gunas (${milan.verdict}), ${nameA} and ${nameB} naturally align strongest on ${strong.length > 0 ? strong.join(', ') : 'shared adaptability'}. ${
+    low.length > 0 ? `Areas needing conscious care: ${low.join('; ')}. ` : 'No major 0-point Koota friction appears. '
+  }${doshaNote}`;
+}
+
+export function deduceAspectMeaning(a: AspectInfo): string {
+  const nature =
+    a.aspectName === 'Conjunction'
+      ? 'blends closely so the two urges act together'
+      : a.aspectName === 'Trine' || a.aspectName === 'Sextile'
+        ? 'flows easily and gives natural talent between them'
+        : 'creates productive tension that pushes you to master both';
+  const roleA = PLANET_ROLE[a.planetA] ?? a.planetA;
+  const roleB = PLANET_ROLE[a.planetB] ?? a.planetB;
+  return `Your ${a.planetA} (${roleA.replace(/^your /, '')}) and ${a.planetB} (${roleB.replace(/^your /, '')}) ${nature} (${a.orb}° orb).`;
+}
+
+export function deduceUpcomingPeakPrediction(
+  peak: UpcomingTransitPeak,
+  tradition: AstrologyTradition,
+): string {
+  const house = tradition === 'western' ? peak.natalHouseWestern : peak.natalHouseVedic;
+  const tDomain = DASHA_PLANET_DOMAIN[peak.transitPlanet]?.focus ?? peak.transitPlanet;
+  const houseArea = HOUSE_OUTCOME_SHORT[house] ?? `House ${house}`;
+  const tone =
+    peak.aspectName === 'Trine' || peak.aspectName === 'Sextile'
+      ? 'opens a smooth door or helpful conversation'
+      : peak.aspectName === 'Conjunction'
+        ? 'brings a clear spotlight or fresh start'
+        : 'triggers a decision or pressure test to resolve something directly';
+  return `Around ${peak.peakDate}, sky ${peak.transitPlanet} (${tDomain}) meets your natal ${peak.natalPlanet} — this ${tone} in ${houseArea}.`;
 }

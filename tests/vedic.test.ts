@@ -2,10 +2,17 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateNatalChart } from '../shared/astrologyEngine.ts';
 import {
+  deduceAspectMeaning,
   deduceAshtakavargaStory,
   deduceChartScenario,
+  deduceDashaPrediction,
   deduceDivisionalStory,
+  deduceGocharaRowMeaning,
+  deduceMilanMeaning,
+  deducePanchangAndMuhurtaMeaning,
   deducePlanetMeaning,
+  deduceShadbalaMeaning,
+  deduceUpcomingPeakPrediction,
 } from '../shared/chartDeduction.ts';
 import { resolveTimezoneOffsetHours } from '../shared/cities.ts';
 import {
@@ -219,5 +226,60 @@ describe('Vedic Jyotish Engine', () => {
 
     const checkpoints = getTimeTestingCheckpoints(chartA);
     assert.ok(checkpoints.length >= 2);
+  });
+
+  it('produces plain-English explanations & event predictions for Dasha, Panchang, Gochara, Shadbala, Milan & Aspects', () => {
+    const dasha = calculateVimshottariDasha(chartA);
+    const dashaPred = deduceDashaPrediction(
+      chartA,
+      dasha.currentMahadasha,
+      dasha.currentAntardasha,
+      dasha.currentPratyantardasha,
+    );
+    assert.ok(dashaPred.whatIsDasha.includes('Vimshottari Dasha'));
+    assert.ok(dashaPred.headline.includes(dasha.currentMahadasha.lord));
+    assert.equal(dashaPred.likelyEvents.length, 3);
+    assert.ok(dashaPred.watchOut.length > 10 && dashaPred.bestMove.length > 10);
+
+    const panchang = calculatePanchang(new Date('2026-12-28T06:00:00Z'), 5.5);
+    const muhurta = calculateDailyMuhurta(
+      new Date('2026-12-28T06:00:00Z'),
+      28.6139,
+      77.209,
+      5.5,
+    );
+    const panchangMeaning = deducePanchangAndMuhurtaMeaning(panchang, muhurta);
+    assert.ok(panchangMeaning.summary.includes(panchang.nakshatra));
+    assert.ok(panchangMeaning.bestWindowTip.includes('Abhijit Muhurta'));
+    assert.ok(panchangMeaning.avoidTip.includes('Rahu Kaal'));
+
+    const gochara = calculateGochara(chartA);
+    assert.ok(gochara.transits.every((g) => deduceGocharaRowMeaning(g).length > 20));
+
+    const shadbala = calculateShadbala(chartA);
+    assert.ok(deduceShadbalaMeaning(shadbala).includes('strongest planetary engines'));
+
+    const partner = calculateNatalChart({
+      name: 'Partner Chart',
+      date: '2006-05-14',
+      time: '14:20',
+      city: 'Mumbai',
+      latitude: 19.076,
+      longitude: 72.8777,
+      timezoneOffsetHours: 5.5,
+    });
+    const milan = calculateAshtakootaMilan(chartA, partner);
+    assert.ok(deduceMilanMeaning(milan, chartA.input.name, 'Partner Chart').includes('/36 Gunas'));
+
+    if (chartA.aspects.length > 0) {
+      assert.ok(deduceAspectMeaning(chartA.aspects[0]).includes('orb'));
+    }
+    if (chartA.upcomingTransits.length > 0) {
+      assert.ok(
+        deduceUpcomingPeakPrediction(chartA.upcomingTransits[0], 'vedic').includes(
+          chartA.upcomingTransits[0].peakDate,
+        ),
+      );
+    }
   });
 });
