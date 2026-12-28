@@ -34,16 +34,50 @@ export function encodeChartShareUrl(
 }
 
 export function decodeChartShareHash(hash: string): SharedChartPayload | null {
-  if (!hash || !hash.startsWith('#chart=')) return null;
+  if (!hash || !hash.startsWith('#chart=') || hash.length > 4096) return null;
   try {
     const raw = hash.slice(7).replace(/-/g, '+').replace(/_/g, '/');
     const pad = raw.length % 4 === 0 ? raw : raw + '='.repeat(4 - (raw.length % 4));
     const binary = atob(pad);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as SharedChartPayload;
-    if (!parsed?.input?.date || !parsed?.input?.time) return null;
-    return parsed;
+    const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<SharedChartPayload>;
+    const inp = parsed?.input;
+    if (!inp || typeof inp !== 'object') return null;
+    if (typeof inp.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(inp.date)) return null;
+    if (typeof inp.time !== 'string' || !/^\d{2}:\d{2}$/.test(inp.time)) return null;
+
+    const latitude =
+      typeof inp.latitude === 'number' && Number.isFinite(inp.latitude)
+        ? Math.max(-89.9, Math.min(89.9, inp.latitude))
+        : 28.6139;
+    const longitude =
+      typeof inp.longitude === 'number' && Number.isFinite(inp.longitude)
+        ? Math.max(-180, Math.min(180, inp.longitude))
+        : 77.209;
+    const timezoneOffsetHours =
+      typeof inp.timezoneOffsetHours === 'number' &&
+      Number.isFinite(inp.timezoneOffsetHours) &&
+      inp.timezoneOffsetHours >= -12 &&
+      inp.timezoneOffsetHours <= 14
+        ? inp.timezoneOffsetHours
+        : 0;
+    const tradition: AstrologyTradition =
+      parsed.tradition === 'vedic' ? 'vedic' : 'western';
+
+    return {
+      input: {
+        name: typeof inp.name === 'string' && inp.name.trim() ? inp.name.trim().slice(0, 80) : 'Shared Chart',
+        date: inp.date,
+        time: inp.time,
+        city: typeof inp.city === 'string' && inp.city.trim() ? inp.city.trim().slice(0, 80) : 'Unknown',
+        latitude,
+        longitude,
+        timezoneOffsetHours,
+        nodeType: inp.nodeType === 'true' ? 'true' : 'mean',
+      },
+      tradition,
+    };
   } catch {
     return null;
   }
@@ -168,7 +202,8 @@ function escapeHtml(value: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 export function openPrintableObservatoryReport(
@@ -216,7 +251,7 @@ export function openPrintableObservatoryReport(
   </style>
 </head>
 <body>
-  <button onclick="window.print()" style="float:right;padding:8px 14px;cursor:pointer;">Print / Save PDF</button>
+  <button id="astrum-print-btn" type="button" style="float:right;padding:8px 14px;cursor:pointer;">Print / Save PDF</button>
   <h1>ASTRUM ORACLE — ${escapeHtml(chart.input.name)}</h1>
   <div class="meta">
     ${escapeHtml(chart.input.date)} ${escapeHtml(chart.input.time)} · ${escapeHtml(chart.input.city)} (${chart.input.latitude}°, ${chart.input.longitude}°, UTC${chart.input.timezoneOffsetHours >= 0 ? '+' : ''}${chart.input.timezoneOffsetHours}) · ${tradition.toUpperCase()} · Ayanamsa ${chart.ayanamsa}°
@@ -243,7 +278,10 @@ export function openPrintableObservatoryReport(
     <thead><tr><th>Body</th><th>Sign</th><th>Deg</th><th>House</th><th>Nakshatra</th><th>Motion / Dignity</th></tr></thead>
     <tbody>${rowsHtml}</tbody>
   </table>
+  <p style="font-size:11px;color:#64748b;margin-top:20px;">Use your browser Print menu (Ctrl/Cmd + P) or the button above to save as PDF.</p>
 </body>
 </html>`);
   win.document.close();
+  const printBtn = win.document.getElementById('astrum-print-btn');
+  printBtn?.addEventListener('click', () => win.print());
 }

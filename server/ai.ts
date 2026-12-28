@@ -18,6 +18,7 @@ import {
   calculateVimshottariDasha,
   detectVedicYogas,
 } from '../shared/vedicEngine.js';
+import { sanitizeErrorMessage, validateExternalAiBaseUrl } from './security.js';
 
 const SYSTEM_PROMPT = `You are Astrum Oracle, an erudite, grounded, and psychologically perceptive astrologer and tarot synthesizer.
 You combine technical astronomical accuracy (degrees, houses, nakshatras, aspects, transits) with classical Tarot symbolism (Golden Dawn correspondences, upright/reversed nuances).
@@ -220,10 +221,15 @@ async function callGemini(
     { role: 'user', parts: [{ text: userPrompt }] },
   ];
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    signal: AbortSignal.timeout(25000),
+    redirect: 'error',
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents,
@@ -233,7 +239,7 @@ async function callGemini(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Gemini API ${res.status}: ${text.slice(0, 200)}`);
+    throw new Error(`Gemini API ${res.status}: ${sanitizeErrorMessage(text)}`);
   }
 
   const data = (await res.json()) as {
@@ -268,6 +274,8 @@ async function callOpenAiCompatible(
   const res = await fetch(endpoint, {
     method: 'POST',
     headers,
+    signal: AbortSignal.timeout(25000),
+    redirect: 'error',
     body: JSON.stringify({
       model,
       messages,
@@ -278,7 +286,7 @@ async function callOpenAiCompatible(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`OpenAI-compatible API ${res.status}: ${text.slice(0, 200)}`);
+    throw new Error(`OpenAI-compatible API ${res.status}: ${sanitizeErrorMessage(text)}`);
   }
 
   const data = (await res.json()) as {
@@ -305,13 +313,21 @@ export interface AiEnvConfig {
   AI?: WorkersAiBinding;
 }
 
+export interface OracleExecutionOptions {
+  allowLocalBaseUrl?: boolean;
+}
+
 function getRuntimeEnv(env?: AiEnvConfig): AiEnvConfig {
   if (env) return env;
   const nodeProcess = (globalThis as { process?: { env?: AiEnvConfig } }).process;
   return nodeProcess?.env ?? {};
 }
 
-export function resolveProvider(aiConfig?: AiConfig, env?: AiEnvConfig) {
+export function resolveProvider(
+  aiConfig?: AiConfig,
+  env?: AiEnvConfig,
+  options?: OracleExecutionOptions,
+) {
   const runtimeEnv = getRuntimeEnv(env);
   const geminiKey =
     (aiConfig?.provider === 'gemini' ? aiConfig.apiKey : undefined) ||
@@ -324,10 +340,10 @@ export function resolveProvider(aiConfig?: AiConfig, env?: AiEnvConfig) {
     runtimeEnv.OPENAI_API_KEY ||
     '';
 
-  const openaiBase =
-    aiConfig?.baseUrl?.trim() ||
-    runtimeEnv.AI_BASE_URL?.trim() ||
-    'https://api.openai.com/v1';
+  const rawClientBase = aiConfig?.baseUrl?.trim();
+  const openaiBase = rawClientBase
+    ? validateExternalAiBaseUrl(rawClientBase, Boolean(options?.allowLocalBaseUrl))
+    : runtimeEnv.AI_BASE_URL?.trim() || 'https://api.openai.com/v1';
 
   return { geminiKey, openaiKey, openaiBase, runtimeEnv };
 }
@@ -379,13 +395,13 @@ function extractWorkersAiDelta(payloadText: string): string {
 export function createOracleSseStream(
   req: OracleReadingRequest,
   env?: AiEnvConfig,
+  options?: OracleExecutionOptions,
 ): ReadableStream<Uint8Array> {
   const resonances =
     req.chart && req.cards && req.cards.length > 0
       ? findAstroTarotResonances(req.chart, req.cards, req.tradition)
       : [];
   const pref = req.aiConfig?.provider ?? 'auto';
-  const { geminiKey, openaiKey, runtimeEnv } = resolveProvider(req.aiConfig, env);
 
   return new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -397,6 +413,7 @@ export function createOracleSseStream(
       };
 
       try {
+        const { geminiKey, openaiKey, runtimeEnv } = resolveProvider(req.aiConfig, env, options);
         // Stream directly via Cloudflare Workers AI when active and no explicit API key overrides
         const canUseWorkersAi =
           Boolean(runtimeEnv.AI) &&
@@ -444,7 +461,7 @@ export function createOracleSseStream(
         }
 
         // Unified non-native-stream path (Gemini / OpenAI-compatible / Local Celestial fallback)
-        const result = await runOracleReading(req, env);
+        const result = await runOracleReading(req, env, options);
         sendMeta(result.engine, result.modelUsed);
         const chunks = result.content.match(/.{1,64}(\s|$)|\S+/g) ?? [result.content];
         for (const chunk of chunks) {
@@ -453,7 +470,9 @@ export function createOracleSseStream(
         controller.enqueue(encodeSseEvent('done', {}));
         controller.close();
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Streaming oracle failed.';
+        const msg = sanitizeErrorMessage(
+          err instanceof Error ? err.message : 'Streaming oracle failed.',
+        );
         const local = generateLocalOracleReading(req);
         sendMeta('local-celestial', 'Local Celestial Engine (Fallback)');
         sendDelta(`${local.content}\n\n> *Stream fallback notice: ${msg}*`);
@@ -467,6 +486,7 @@ export function createOracleSseStream(
 export async function runOracleReading(
   req: OracleReadingRequest,
   env?: AiEnvConfig,
+  options?: OracleExecutionOptions,
 ): Promise<OracleReadingResponse> {
   const resonances =
     req.chart && req.cards && req.cards.length > 0
@@ -484,11 +504,15 @@ export async function runOracleReading(
     };
   }
 
-  const { geminiKey, openaiKey, openaiBase, runtimeEnv } = resolveProvider(req.aiConfig, env);
-  const userPrompt = buildUserPrompt(req, resonances);
-  const history = req.history ?? [];
-
   try {
+    const { geminiKey, openaiKey, openaiBase, runtimeEnv } = resolveProvider(
+      req.aiConfig,
+      env,
+      options,
+    );
+    const userPrompt = buildUserPrompt(req, resonances);
+    const history = req.history ?? [];
+
     if ((pref === 'gemini' || pref === 'auto') && geminiKey) {
       const model = req.aiConfig?.model?.trim() || runtimeEnv.GEMINI_MODEL || 'gemini-2.5-flash';
       const content = await callGemini(geminiKey, model, userPrompt, history);
@@ -510,7 +534,9 @@ export async function runOracleReading(
       return { content, engine: 'cloudflare-workers-ai', modelUsed: model, resonances };
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unknown AI error';
+    const message = sanitizeErrorMessage(
+      err instanceof Error ? err.message : 'Unknown AI error',
+    );
     const local = generateLocalOracleReading(req);
     return {
       content: `${local.content}\n\n> *AI provider fallback notice: ${message}*`,

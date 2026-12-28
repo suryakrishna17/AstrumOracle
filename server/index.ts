@@ -1,5 +1,4 @@
 import 'dotenv/config';
-import cors from 'cors';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,11 +11,36 @@ import {
   resolveGeocodeQuery,
   resolveOraclePayload,
   resolvePanchangQuery,
+  validateAndSanitizeOracleRequest,
 } from './apiCore.js';
+import {
+  HTML_CSP,
+  SECURITY_HEADERS,
+  checkRateLimit,
+  isAllowedOrigin,
+  isLoopbackHostname,
+  resolveCorsHeaders,
+} from './security.js';
 
 export function createApp() {
   const app = express();
-  app.use(cors());
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+      res.setHeader(k, v);
+    }
+    const reqUrl = `${req.protocol}://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
+    const origin = req.get('Origin') ?? null;
+    const corsHeaders = resolveCorsHeaders(origin, reqUrl);
+    for (const [k, v] of Object.entries(corsHeaders)) {
+      res.setHeader(k, v);
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(isAllowedOrigin(origin, reqUrl) ? 204 : 403).end();
+      return;
+    }
+    next();
+  });
   app.use(express.json({ limit: '1mb' }));
 
   app.get('/api/health', (_req, res) => {
@@ -47,15 +71,32 @@ export function createApp() {
   });
 
   app.post('/api/oracle', async (req, res) => {
+    const reqUrl = `${req.protocol}://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
+    const origin = req.get('Origin') ?? null;
+    if (!isAllowedOrigin(origin, reqUrl)) {
+      res.status(403).json({ error: 'Cross-origin requests are not allowed.' });
+      return;
+    }
+
+    const clientIp = req.ip || 'local-client';
+    const limit = checkRateLimit(clientIp);
+    if (!limit.allowed) {
+      res.setHeader('Retry-After', String(limit.retryAfterSec));
+      res.status(429).json({ error: 'Rate limit exceeded. Please wait before requesting another reading.' });
+      return;
+    }
+
+    const allowLocalBaseUrl = isLoopbackHostname(req.hostname || 'localhost');
     const body = req.body as OracleReadingRequest;
     if (body?.stream) {
-      if (!body?.mode || !body?.tradition) {
-        res.status(400).json({ error: 'Missing mode or tradition in oracle request.' });
+      const checked = validateAndSanitizeOracleRequest(body);
+      if (checked.error || !checked.request) {
+        res.status(400).json({ error: checked.error ?? 'Invalid oracle request.' });
         return;
       }
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-cache');
-      const stream = createOracleSseStream(body);
+      const stream = createOracleSseStream(checked.request, undefined, { allowLocalBaseUrl });
       const reader = stream.getReader();
       try {
         while (true) {
@@ -68,7 +109,7 @@ export function createApp() {
       }
       return;
     }
-    const result = await resolveOraclePayload(body);
+    const result = await resolveOraclePayload(body, undefined, { allowLocalBaseUrl });
     res.status(result.status).json(result.body);
   });
 
@@ -90,6 +131,7 @@ export function createApp() {
   if (existsSync(distPath)) {
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
+      res.setHeader('Content-Security-Policy', HTML_CSP);
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

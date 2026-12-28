@@ -7,7 +7,17 @@ import {
   resolveGeocodeQuery,
   resolveOraclePayload,
   resolvePanchangQuery,
+  validateAndSanitizeOracleRequest,
 } from '../server/apiCore.js';
+import {
+  HTML_CSP,
+  SECURITY_HEADERS,
+  checkRateLimit,
+  isAllowedOrigin,
+  isLoopbackHostname,
+  resolveCorsHeaders,
+  sanitizeErrorMessage,
+} from '../server/security.js';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -38,14 +48,38 @@ async function readJsonBody<T>(request: Request): Promise<T> {
   return JSON.parse(text) as T;
 }
 
-function jsonResponse(body: unknown, status = 200): Response {
+function jsonResponse(
+  body: unknown,
+  status = 200,
+  corsHeaders: Record<string, string> = {},
+  extraHeaders: Record<string, string> = {},
+): Response {
   return Response.json(body, {
     status,
     headers: {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      ...SECURITY_HEADERS,
+      ...corsHeaders,
+      ...extraHeaders,
     },
+  });
+}
+
+function withAssetSecurityHeaders(response: Response, url: URL): Response {
+  const headers = new Headers(response.headers);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) {
+    headers.set(k, v);
+  }
+  if (url.protocol === 'https:') {
+    headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  const contentType = headers.get('content-type') || '';
+  if (contentType.includes('text/html')) {
+    headers.set('Content-Security-Policy', HTML_CSP);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
   });
 }
 
@@ -55,16 +89,19 @@ export default {
     const { pathname, searchParams } = url;
 
     if (!pathname.startsWith('/api')) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      return withAssetSecurityHeaders(assetRes, url);
     }
+
+    const requestOrigin = request.headers.get('Origin');
+    const corsHeaders = resolveCorsHeaders(requestOrigin, request.url);
 
     if (request.method === 'OPTIONS') {
       return new Response(null, {
-        status: 204,
+        status: isAllowedOrigin(requestOrigin, request.url) ? 204 : 403,
         headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type',
+          ...SECURITY_HEADERS,
+          ...corsHeaders,
         },
       });
     }
@@ -78,10 +115,11 @@ export default {
     );
 
     const aiEnv = extractAiEnv(env);
+    const allowLocalBaseUrl = isLoopbackHostname(url.hostname);
 
     try {
       if (pathname === '/api/health' && request.method === 'GET') {
-        return jsonResponse(getHealthPayload(aiEnv));
+        return jsonResponse(getHealthPayload(aiEnv), 200, corsHeaders);
       }
 
       if (pathname === '/api/geocode' && request.method === 'GET') {
@@ -89,7 +127,7 @@ export default {
         const date = searchParams.get('date') ?? '2000-01-01';
         const time = searchParams.get('time') ?? '12:00';
         const payload = await resolveGeocodeQuery(q, date, time);
-        return jsonResponse(payload);
+        return jsonResponse(payload, 200, corsHeaders);
       }
 
       if (pathname === '/api/panchang' && request.method === 'GET') {
@@ -99,36 +137,62 @@ export default {
           searchParams.get('lat'),
           searchParams.get('lon'),
         );
-        return jsonResponse(result.body, result.status);
+        return jsonResponse(result.body, result.status, corsHeaders);
       }
 
       if (pathname === '/api/chart' && request.method === 'POST') {
         const body = await readJsonBody<BirthInput>(request);
         const result = resolveChartPayload(body);
-        return jsonResponse(result.body, result.status);
+        return jsonResponse(result.body, result.status, corsHeaders);
       }
 
       if (pathname === '/api/oracle' && request.method === 'POST') {
+        if (!isAllowedOrigin(requestOrigin, request.url)) {
+          return jsonResponse({ error: 'Cross-origin requests are not allowed.' }, 403, corsHeaders);
+        }
+
+        const clientIp = request.headers.get('CF-Connecting-IP') ?? 'edge-client';
+        const limit = checkRateLimit(clientIp);
+        if (!limit.allowed) {
+          return jsonResponse(
+            { error: 'Rate limit exceeded. Please wait a moment before requesting another reading.' },
+            429,
+            corsHeaders,
+            { 'Retry-After': String(limit.retryAfterSec) },
+          );
+        }
+
         const body = await readJsonBody<OracleReadingRequest>(request);
         if (body?.stream) {
-          if (!body?.mode || !body?.tradition) {
-            return jsonResponse({ error: 'Missing mode or tradition in oracle request.' }, 400);
+          const checked = validateAndSanitizeOracleRequest(body);
+          if (checked.error || !checked.request) {
+            return jsonResponse(
+              { error: checked.error ?? 'Invalid oracle request.' },
+              400,
+              corsHeaders,
+            );
           }
-          return new Response(createOracleSseStream(body, aiEnv), {
-            headers: {
-              'Content-Type': 'text/event-stream; charset=utf-8',
-              'Cache-Control': 'no-cache',
-              'Access-Control-Allow-Origin': '*',
+          return new Response(
+            createOracleSseStream(checked.request, aiEnv, { allowLocalBaseUrl }),
+            {
+              headers: {
+                'Content-Type': 'text/event-stream; charset=utf-8',
+                'Cache-Control': 'no-cache',
+                ...SECURITY_HEADERS,
+                ...corsHeaders,
+              },
             },
-          });
+          );
         }
-        const result = await resolveOraclePayload(body, aiEnv);
-        return jsonResponse(result.body, result.status);
+        const result = await resolveOraclePayload(body, aiEnv, { allowLocalBaseUrl });
+        return jsonResponse(result.body, result.status, corsHeaders);
       }
 
-      return jsonResponse({ error: 'API route not found.' }, 404);
+      return jsonResponse({ error: 'API route not found.' }, 404, corsHeaders);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Request failed.';
+      const msg = sanitizeErrorMessage(
+        err instanceof Error ? err.message : 'Request failed.',
+      );
       console.error(
         JSON.stringify({
           message: 'api_error',
@@ -136,7 +200,7 @@ export default {
           error: msg,
         }),
       );
-      return jsonResponse({ error: msg }, 400);
+      return jsonResponse({ error: msg }, 400, corsHeaders);
     }
   },
 } satisfies ExportedHandler<Cloudflare.Env>;
