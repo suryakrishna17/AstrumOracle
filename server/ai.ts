@@ -520,18 +520,42 @@ export async function runOracleReading(
     );
     const userPrompt = buildUserPrompt(req, resonances);
     const history = req.history ?? [];
+    const errors: string[] = [];
 
     if ((pref === 'gemini' || pref === 'auto') && geminiKey) {
       const model = req.aiConfig?.model?.trim() || runtimeEnv.GEMINI_MODEL || 'gemini-2.5-flash';
-      const content = await callGemini(geminiKey, model, userPrompt, history);
-      return { content, engine: 'gemini', modelUsed: model, resonances };
+      try {
+        const content = await callGemini(geminiKey, model, userPrompt, history);
+        return { content, engine: 'gemini', modelUsed: model, resonances };
+      } catch (err) {
+        if (pref === 'gemini') throw err;
+        errors.push(sanitizeErrorMessage(err instanceof Error ? err.message : 'Gemini failed'));
+      }
     }
 
     if ((pref === 'openai-compatible' || pref === 'auto') && (openaiKey || req.aiConfig?.baseUrl)) {
-      const defaultModel = isGroq ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini';
-      const model = req.aiConfig?.model?.trim() || runtimeEnv.OPENAI_MODEL || defaultModel;
-      const content = await callOpenAiCompatible(openaiKey, openaiBase, model, userPrompt, history);
-      return { content, engine: 'openai-compatible', modelUsed: model, resonances };
+      const explicitModel = req.aiConfig?.model?.trim() || runtimeEnv.OPENAI_MODEL?.trim();
+      const candidates = explicitModel
+        ? [explicitModel]
+        : isGroq
+          ? ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant']
+          : ['gpt-4o-mini'];
+
+      let lastErr: unknown;
+      for (const model of candidates) {
+        try {
+          const content = await callOpenAiCompatible(openaiKey, openaiBase, model, userPrompt, history);
+          return { content, engine: 'openai-compatible', modelUsed: model, resonances };
+        } catch (err) {
+          lastErr = err;
+          const msg = err instanceof Error ? err.message : '';
+          if (!msg.includes('404') && !msg.includes('model_not_found')) {
+            break;
+          }
+        }
+      }
+      if (pref === 'openai-compatible') throw lastErr;
+      errors.push(sanitizeErrorMessage(lastErr instanceof Error ? lastErr.message : 'OpenAI-compatible failed'));
     }
 
     if ((pref === 'workers-ai' || pref === 'auto') && runtimeEnv.AI) {
@@ -541,6 +565,10 @@ export async function runOracleReading(
         WORKERS_AI_DEFAULT_MODEL;
       const content = await callWorkersAi(runtimeEnv.AI, model, userPrompt, history);
       return { content, engine: 'cloudflare-workers-ai', modelUsed: model, resonances };
+    }
+
+    if (errors.length > 0) {
+      throw new Error(errors.join(' | '));
     }
   } catch (err) {
     const message = sanitizeErrorMessage(
