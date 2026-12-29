@@ -329,23 +329,31 @@ export function resolveProvider(
   options?: OracleExecutionOptions,
 ) {
   const runtimeEnv = getRuntimeEnv(env);
+  const clientKey = aiConfig?.apiKey?.trim() || '';
+  const looksLikeOpenAiKey =
+    clientKey.startsWith('gsk_') || clientKey.startsWith('sk-') || Boolean(aiConfig?.baseUrl?.trim());
+
   const geminiKey =
-    (aiConfig?.provider === 'gemini' ? aiConfig.apiKey : undefined) ||
-    (aiConfig?.provider === 'auto' ? aiConfig.apiKey : undefined) ||
+    (aiConfig?.provider === 'gemini' ? clientKey : '') ||
+    (aiConfig?.provider === 'auto' && clientKey && !looksLikeOpenAiKey ? clientKey : '') ||
     runtimeEnv.GEMINI_API_KEY ||
     '';
 
   const openaiKey =
-    (aiConfig?.provider === 'openai-compatible' ? aiConfig.apiKey : undefined) ||
+    (aiConfig?.provider === 'openai-compatible' ? clientKey : '') ||
+    (aiConfig?.provider === 'auto' && looksLikeOpenAiKey ? clientKey : '') ||
     runtimeEnv.OPENAI_API_KEY ||
     '';
 
+  const isGroqKey = openaiKey.startsWith('gsk_');
   const rawClientBase = aiConfig?.baseUrl?.trim();
   const openaiBase = rawClientBase
     ? validateExternalAiBaseUrl(rawClientBase, Boolean(options?.allowLocalBaseUrl))
-    : runtimeEnv.AI_BASE_URL?.trim() || 'https://api.openai.com/v1';
+    : runtimeEnv.AI_BASE_URL?.trim() ||
+      (isGroqKey ? 'https://api.groq.com/openai/v1' : 'https://api.openai.com/v1');
 
-  return { geminiKey, openaiKey, openaiBase, runtimeEnv };
+  const isGroq = isGroqKey || openaiBase.includes('api.groq.com');
+  return { geminiKey, openaiKey, openaiBase, isGroq, runtimeEnv };
 }
 
 async function callWorkersAi(
@@ -505,7 +513,7 @@ export async function runOracleReading(
   }
 
   try {
-    const { geminiKey, openaiKey, openaiBase, runtimeEnv } = resolveProvider(
+    const { geminiKey, openaiKey, openaiBase, isGroq, runtimeEnv } = resolveProvider(
       req.aiConfig,
       env,
       options,
@@ -520,7 +528,8 @@ export async function runOracleReading(
     }
 
     if ((pref === 'openai-compatible' || pref === 'auto') && (openaiKey || req.aiConfig?.baseUrl)) {
-      const model = req.aiConfig?.model?.trim() || runtimeEnv.OPENAI_MODEL || 'gpt-4o-mini';
+      const defaultModel = isGroq ? 'llama-3.3-70b-versatile' : 'gpt-4o-mini';
+      const model = req.aiConfig?.model?.trim() || runtimeEnv.OPENAI_MODEL || defaultModel;
       const content = await callOpenAiCompatible(openaiKey, openaiBase, model, userPrompt, history);
       return { content, engine: 'openai-compatible', modelUsed: model, resonances };
     }

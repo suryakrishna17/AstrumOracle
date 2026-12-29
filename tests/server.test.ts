@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateNatalChart } from '../shared/astrologyEngine.ts';
 import { TAROT_DECK } from '../shared/tarotDeck.ts';
-import { runOracleReading } from '../server/ai.ts';
+import { resolveProvider, runOracleReading } from '../server/ai.ts';
 import {
   getHealthPayload,
   resolveChartPayload,
@@ -184,9 +184,21 @@ describe('Astrum Oracle AI Service', () => {
     );
 
     // Token / key redaction in errors
-    const redacted = sanitizeErrorMessage('Failed with Bearer sk-secret1234567890 and AIzaSyD1234567890abc');
+    const redacted = sanitizeErrorMessage(
+      'Failed with Bearer sk-secret1234567890, gsk_liveGroqSecret12345 and AIzaSyD1234567890abc',
+    );
     assert.ok(!redacted.includes('sk-secret1234567890'));
+    assert.ok(!redacted.includes('gsk_liveGroqSecret12345'));
     assert.ok(!redacted.includes('AIzaSyD1234567890abc'));
+
+    // Auto-detects Groq endpoints cleanly from gsk_ keys without needing manual AI_BASE_URL
+    const groqFromEnv = resolveProvider(undefined, { OPENAI_API_KEY: 'gsk_test1234567890' });
+    assert.equal(groqFromEnv.openaiBase, 'https://api.groq.com/openai/v1');
+    assert.equal(groqFromEnv.isGroq, true);
+    const groqFromAutoUi = resolveProvider({ provider: 'auto', apiKey: 'gsk_test1234567890' }, {});
+    assert.equal(groqFromAutoUi.openaiKey, 'gsk_test1234567890');
+    assert.equal(groqFromAutoUi.geminiKey, '');
+    assert.equal(groqFromAutoUi.openaiBase, 'https://api.groq.com/openai/v1');
 
     // Oracle request sanitization: blocks system role injection and invalid birth dates
     const sanitized = validateAndSanitizeOracleRequest({

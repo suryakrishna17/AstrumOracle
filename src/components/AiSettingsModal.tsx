@@ -50,7 +50,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               AI Oracle Engine Settings
             </h2>
             <p className="mt-1 text-xs text-[#A3ACBE]">
-              Connect Gemini, OpenAI, OpenRouter, Ollama, or use the built-in Local Celestial Engine.
+              Connect Groq, Gemini, OpenAI, OpenRouter, Ollama, or use Cloudflare Workers AI.
             </p>
           </div>
           <button
@@ -115,7 +115,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               <option value="auto">Auto (Env Key → Cloudflare Workers AI → Local Fallback)</option>
               <option value="workers-ai">Cloudflare Workers AI (Gemma 4 Edge Model)</option>
               <option value="gemini">Google Gemini API</option>
-              <option value="openai-compatible">OpenAI-Compatible (OpenAI / OpenRouter / Ollama)</option>
+              <option value="openai-compatible">OpenAI-Compatible (Groq / OpenAI / OpenRouter / Ollama)</option>
               <option value="local">Local Celestial Engine Only (Offline)</option>
             </select>
           </div>
@@ -140,19 +140,70 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
               </div>
 
               {draft.provider === 'openai-compatible' && (
-                <div>
-                  <label className="block text-xs font-medium text-[#C7CDD8]" htmlFor="ai-baseurl">
-                    Base URL
-                  </label>
-                  <input
-                    id="ai-baseurl"
-                    type="url"
-                    value={draft.baseUrl ?? 'https://api.openai.com/v1'}
-                    onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
-                    placeholder="https://api.openai.com/v1 or http://localhost:11434/v1"
-                    className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
-                  />
-                </div>
+                <>
+                  <div>
+                    <span className="block text-[11px] font-medium text-[#A3ACBE]">
+                      Quick Endpoint Presets
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {[
+                        {
+                          label: 'Groq',
+                          baseUrl: 'https://api.groq.com/openai/v1',
+                          model: 'llama-3.3-70b-versatile',
+                        },
+                        {
+                          label: 'OpenAI',
+                          baseUrl: 'https://api.openai.com/v1',
+                          model: 'gpt-4o-mini',
+                        },
+                        {
+                          label: 'OpenRouter',
+                          baseUrl: 'https://openrouter.ai/api/v1',
+                          model: 'google/gemini-2.5-flash',
+                        },
+                        {
+                          label: 'Ollama (Local)',
+                          baseUrl: 'http://localhost:11434/v1',
+                          model: 'llama3.2',
+                        },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            setDraft({
+                              ...draft,
+                              baseUrl: preset.baseUrl,
+                              model: preset.model,
+                            })
+                          }
+                          className={`min-h-[32px] cursor-pointer rounded-md border px-2.5 font-data text-[11px] transition-colors ${
+                            draft.baseUrl === preset.baseUrl
+                              ? 'border-cyan-400/60 bg-cyan-500/20 text-[#67E8F9]'
+                              : 'border-white/15 bg-black/75 text-[#CBD2E0] hover:border-white/40 hover:text-white'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#C7CDD8]" htmlFor="ai-baseurl">
+                      Base URL
+                    </label>
+                    <input
+                      id="ai-baseurl"
+                      type="url"
+                      value={draft.baseUrl ?? 'https://api.openai.com/v1'}
+                      onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
+                      placeholder="https://api.groq.com/openai/v1 or https://api.openai.com/v1"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-white/20 bg-black px-3 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                    />
+                  </div>
+                </>
               )}
 
               <div>
