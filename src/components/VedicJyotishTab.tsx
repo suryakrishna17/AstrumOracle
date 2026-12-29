@@ -513,6 +513,93 @@ export function VedicJyotishTab({
             })}
           </div>
         </div>
+
+        {/* Shadbala 6-Fold Planetary Strength */}
+        <div className="celestial-glass rounded-xl p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
+            <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
+              Planetary Strength {proTelemetry ? '(Shadbala Rupas)' : ''}
+            </h3>
+            {proTelemetry && (
+              <span className="font-data text-[11px] text-[#9BA3B8]">
+                100%+ exceeds Parashari min
+              </span>
+            )}
+          </div>
+          <div className="space-y-2.5">
+            {shadbala.map((item) => (
+              <div key={item.planet} className="space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-white">
+                    {item.planet}{' '}
+                    {proTelemetry && (
+                      <span className="font-data text-[10px] text-[#9BA3B8]">
+                        (S:{item.sthanaBala} D:{item.digBala} K:{item.kalaBala})
+                      </span>
+                    )}
+                  </span>
+                  <span className="font-data text-[11px]">
+                    <strong
+                      className={
+                        item.status === 'Strong'
+                          ? 'text-cyan-300'
+                          : item.status === 'Balanced'
+                            ? 'text-white'
+                            : 'text-pink-300'
+                      }
+                    >
+                      {proTelemetry ? item.totalRupas : item.status}
+                    </strong>{' '}
+                    <span className="text-[#9BA3B8]">
+                      {proTelemetry ? `/ ${item.requiredRupas} (${item.percentage}%)` : `(${item.percentage}%)`}
+                    </span>
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div
+                    className={`h-full rounded-full ${
+                      item.status === 'Strong'
+                        ? 'bg-gradient-to-r from-cyan-400 to-purple-400'
+                        : item.status === 'Balanced'
+                          ? 'bg-white/75'
+                          : 'bg-pink-400/80'
+                    }`}
+                    style={{ width: `${Math.min(100, Math.round((item.percentage / 140) * 100))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 rounded-lg border border-cyan-400/25 bg-black/75 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
+            <strong className="text-[#67E8F9]">What This Means:</strong> {shadbalaMeaning}
+          </p>
+        </div>
+
+        {/* Detected Vedic Yogas */}
+        <div className="celestial-glass rounded-xl p-5">
+          <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
+            Detected Vedic Yogas
+          </h3>
+          <div className="mt-3 space-y-2 text-xs">
+            {yogas.length > 0 ? (
+              yogas.map((y) => (
+                <div key={y.name} className="rounded-lg border border-white/10 bg-black/75 p-2.5">
+                  <p className="font-semibold text-[#67E8F9]">
+                    {y.name}{' '}
+                    <span className="font-data text-[10px] font-normal text-[#C084FC]">
+                      ({y.planets.join(', ')})
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#CBD2E0]">{y.effect}</p>
+                </div>
+              ))
+            ) : (
+              <p className="text-[#9BA3B8]">
+                No classical Mahapurusha or Gajakesari yogas detected in D1.
+              </p>
+            )}
+          </div>
+        </div>
       </section>
 
       {/* Right Column: Ask Oracle Q&A + Vimshottari Dasha + Kundli Milan */}
@@ -744,67 +831,40 @@ export function VedicJyotishTab({
           </div>
         </div>
 
-        {/* Gochara (Moon Transits), Sade Sati & Classical Yogas */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="celestial-glass rounded-xl p-5">
-            <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
-              Gochara &amp; Sade Sati
-            </h3>
-            <p className="mt-1 text-xs font-medium text-[#67E8F9]">
-              {gochara.sadeSatiStatus}
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#9BA3B8]">
-              Gochara checks where sky planets sit relative to your birth Moon — showing whether real-world conditions give tailwinds or ask for patience.
-            </p>
-            <div className="mt-3 space-y-2 text-xs">
-              {gochara.transits.map((g) => (
-                <div
-                  key={g.planet}
-                  className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-white">
-                      {g.planet} <span className="text-[#9BA3B8]">in {g.currentSign.split(' ')[0]}</span>
-                    </span>
-                    <span
-                      className={`font-data text-[11px] ${
-                        g.favorable ? 'text-cyan-300' : 'text-pink-300'
-                      }`}
-                    >
-                      M:H{g.houseFromMoon} · {g.bindus ?? 4}/8B
-                    </span>
-                  </div>
-                  <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
-                    {deduceGocharaRowMeaning(g)}
-                  </p>
+        {/* Gochara (Moon Transits) & Sade Sati */}
+        <div className="celestial-glass rounded-xl p-5">
+          <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
+            Gochara &amp; Sade Sati
+          </h3>
+          <p className="mt-1 text-xs font-medium text-[#67E8F9]">
+            {gochara.sadeSatiStatus}
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-[#9BA3B8]">
+            Gochara checks where sky planets sit relative to your birth Moon — showing whether real-world conditions give tailwinds or ask for patience.
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs">
+            {gochara.transits.map((g) => (
+              <div
+                key={g.planet}
+                className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-white">
+                    {g.planet} <span className="text-[#9BA3B8]">in {g.currentSign.split(' ')[0]}</span>
+                  </span>
+                  <span
+                    className={`font-data text-[11px] ${
+                      g.favorable ? 'text-cyan-300' : 'text-pink-300'
+                    }`}
+                  >
+                    M:H{g.houseFromMoon} · {g.bindus ?? 4}/8B
+                  </span>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="celestial-glass rounded-xl p-5">
-            <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
-              Detected Vedic Yogas
-            </h3>
-            <div className="mt-3 space-y-2 text-xs">
-              {yogas.length > 0 ? (
-                yogas.map((y) => (
-                  <div key={y.name} className="rounded-lg border border-white/10 bg-black/75 p-2.5">
-                    <p className="font-semibold text-[#67E8F9]">
-                      {y.name}{' '}
-                      <span className="font-data text-[10px] font-normal text-[#C084FC]">
-                        ({y.planets.join(', ')})
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[#CBD2E0]">{y.effect}</p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-[#9BA3B8]">
-                  No classical Mahapurusha or Gajakesari yogas detected in D1.
+                <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
+                  {deduceGocharaRowMeaning(g)}
                 </p>
-              )}
-            </div>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -873,67 +933,6 @@ export function VedicJyotishTab({
           </p>
         </div>
 
-        {/* Shadbala 6-Fold Planetary Strength */}
-        <div className="celestial-glass rounded-xl p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
-            <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
-              Planetary Strength {proTelemetry ? '(Shadbala Rupas)' : ''}
-            </h3>
-            {proTelemetry && (
-              <span className="font-data text-[11px] text-[#9BA3B8]">
-                100%+ exceeds classical Parashari minimum
-              </span>
-            )}
-          </div>
-          <div className="space-y-2.5">
-            {shadbala.map((item) => (
-              <div key={item.planet} className="space-y-1 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-medium text-white">
-                    {item.planet}{' '}
-                    {proTelemetry && (
-                      <span className="font-data text-[10px] text-[#9BA3B8]">
-                        (S:{item.sthanaBala} D:{item.digBala} K:{item.kalaBala} C:{item.chestaBala})
-                      </span>
-                    )}
-                  </span>
-                  <span className="font-data text-[11px]">
-                    <strong
-                      className={
-                        item.status === 'Strong'
-                          ? 'text-cyan-300'
-                          : item.status === 'Balanced'
-                            ? 'text-white'
-                            : 'text-pink-300'
-                      }
-                    >
-                      {proTelemetry ? item.totalRupas : item.status}
-                    </strong>{' '}
-                    <span className="text-[#9BA3B8]">
-                      {proTelemetry ? `/ ${item.requiredRupas} (${item.percentage}%)` : `(${item.percentage}%)`}
-                    </span>
-                  </span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className={`h-full rounded-full ${
-                      item.status === 'Strong'
-                        ? 'bg-gradient-to-r from-cyan-400 to-purple-400'
-                        : item.status === 'Balanced'
-                          ? 'bg-white/75'
-                          : 'bg-pink-400/80'
-                    }`}
-                    style={{ width: `${Math.min(100, Math.round((item.percentage / 140) * 100))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 rounded-lg border border-cyan-400/25 bg-black/75 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
-            <strong className="text-[#67E8F9]">What This Means:</strong> {shadbalaMeaning}
-          </p>
-        </div>
-
         {/* 30-Day Opportunity & Caution Calendar Matrix */}
         <div className="celestial-glass rounded-xl p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
@@ -997,194 +996,198 @@ export function VedicJyotishTab({
             </div>
           )}
         </div>
+      </section>
+      </div>
 
-        {/* Kundli Milan (36-Point Ashtakoota) */}
-        <div className="celestial-glass rounded-xl p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
-            <div className="flex items-center gap-2">
-              <HeartHandshake className="h-4 w-4 text-[#F472B6]" />
-              <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
-                Kundli Milan (Ashtakoota)
-              </h2>
-            </div>
-            <div className="rounded-full border border-cyan-400/45 bg-cyan-500/15 px-3 py-1 font-data text-xs font-semibold text-[#67E8F9]">
-              {milan.totalPoints} / 36 Gunas
-            </div>
+      {/* Full-Width Kundli Milan Compatibility Studio */}
+      <div className="celestial-glass rounded-xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
+          <div className="flex items-center gap-2">
+            <HeartHandshake className="h-4 w-4 text-[#F472B6]" />
+            <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
+              Kundli Milan Compatibility Studio (Ashtakoota 36-Point Match)
+            </h2>
           </div>
+          <div className="rounded-full border border-cyan-400/45 bg-cyan-500/15 px-3.5 py-1 font-data text-xs font-semibold text-[#67E8F9]">
+            {milan.totalPoints} / 36 Gunas
+          </div>
+        </div>
 
-          {/* Partner Form */}
-          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            <div>
-              <label className="block text-[10px] text-[#A3ACBE]">Load Profile</label>
-              <select
-                value=""
-                onChange={(e) => {
-                  const found = profiles.find((p) => p.id === e.target.value);
-                  if (found) setPartnerInput(found);
-                }}
-                className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 text-xs text-white"
-              >
-                <option value="">Custom Partner</option>
-                {profiles.map((p) => (
-                  <option key={p.id ?? p.name} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-[10px] text-[#A3ACBE]">Partner Name</label>
-              <input
-                type="text"
-                value={partnerInput.name}
-                onChange={(e) => setPartnerInput({ ...partnerInput, name: e.target.value })}
-                className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-[#A3ACBE]">Birth Date</label>
-              <input
-                type="date"
-                value={partnerInput.date}
-                onChange={(e) => setPartnerInput({ ...partnerInput, date: e.target.value })}
-                className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 font-data text-xs text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-[#A3ACBE]">Birth Time (24h)</label>
-              <input
-                type="time"
-                value={partnerInput.time}
-                onChange={(e) => setPartnerInput({ ...partnerInput, time: e.target.value })}
-                className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 font-data text-xs text-white"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block text-[10px] text-[#A3ACBE]">Birth Place</label>
-              <div className="mt-1">
-                <LocationSearchField
-                  compact
-                  value={partnerInput.city}
-                  date={partnerInput.date}
-                  time={partnerInput.time}
-                  placeholder="Search partner city..."
-                  onSelect={(place) =>
-                    setPartnerInput({
-                      ...partnerInput,
-                      city: place.name,
-                      latitude: place.latitude,
-                      longitude: place.longitude,
-                      timezoneOffsetHours: place.timezoneOffsetHours,
-                    })
-                  }
+        <div className="mt-4 grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          {/* Left Studio Column: Partner Inputs + Parihara Readout + CTA */}
+          <div className="min-w-0 space-y-4 lg:col-span-5">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="block text-[10px] text-[#A3ACBE]">Load Profile</label>
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const found = profiles.find((p) => p.id === e.target.value);
+                    if (found) setPartnerInput(found);
+                  }}
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 text-xs text-white"
+                >
+                  <option value="">Custom Partner</option>
+                  {profiles.map((p) => (
+                    <option key={p.id ?? p.name} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[10px] text-[#A3ACBE]">Partner Name</label>
+                <input
+                  type="text"
+                  value={partnerInput.name}
+                  onChange={(e) => setPartnerInput({ ...partnerInput, name: e.target.value })}
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white"
                 />
               </div>
+              <div>
+                <label className="block text-[10px] text-[#A3ACBE]">Birth Date</label>
+                <input
+                  type="date"
+                  value={partnerInput.date}
+                  onChange={(e) => setPartnerInput({ ...partnerInput, date: e.target.value })}
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 font-data text-xs text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] text-[#A3ACBE]">Birth Time (24h)</label>
+                <input
+                  type="time"
+                  value={partnerInput.time}
+                  onChange={(e) => setPartnerInput({ ...partnerInput, time: e.target.value })}
+                  className="mt-1 min-h-[38px] w-full rounded-lg border border-white/20 bg-black px-2 font-data text-xs text-white"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-[10px] text-[#A3ACBE]">Birth Place</label>
+                <div className="mt-1">
+                  <LocationSearchField
+                    compact
+                    value={partnerInput.city}
+                    date={partnerInput.date}
+                    time={partnerInput.time}
+                    placeholder="Search partner city..."
+                    onSelect={(place) =>
+                      setPartnerInput({
+                        ...partnerInput,
+                        city: place.name,
+                        latitude: place.latitude,
+                        longitude: place.longitude,
+                        timezoneOffsetHours: place.timezoneOffsetHours,
+                      })
+                    }
+                  />
+                </div>
+              </div>
             </div>
-          </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/15 bg-black/75 px-3.5 py-2.5 text-xs">
-            <span className="font-medium text-[#67E8F9]">{milan.verdict}</span>
-            <span className="text-[#A3ACBE]">
-              Mangal Dosha: {chart.input.name} (
-              <strong
-                title={milan.mangalDoshaA.reason}
-                className={milan.mangalDoshaA.hasDosha ? 'text-pink-400' : 'text-cyan-300'}
-              >
-                {milan.mangalDoshaA.hasDosha
-                  ? 'Yes'
-                  : milan.mangalDoshaA.cancelled
-                    ? 'Cancelled'
-                    : 'No'}
-              </strong>
-              ) · {partnerInput.name} (
-              <strong
-                title={milan.mangalDoshaB.reason}
-                className={milan.mangalDoshaB.hasDosha ? 'text-pink-400' : 'text-cyan-300'}
-              >
-                {milan.mangalDoshaB.hasDosha
-                  ? 'Yes'
-                  : milan.mangalDoshaB.cancelled
-                    ? 'Cancelled'
-                    : 'No'}
-              </strong>
-              )
-            </span>
-          </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/15 bg-black/75 px-3.5 py-2.5 text-xs">
+              <span className="font-medium text-[#67E8F9]">{milan.verdict}</span>
+              <span className="text-[#A3ACBE]">
+                Mangal Dosha: {chart.input.name} (
+                <strong
+                  title={milan.mangalDoshaA.reason}
+                  className={milan.mangalDoshaA.hasDosha ? 'text-pink-400' : 'text-cyan-300'}
+                >
+                  {milan.mangalDoshaA.hasDosha
+                    ? 'Yes'
+                    : milan.mangalDoshaA.cancelled
+                      ? 'Cancelled'
+                      : 'No'}
+                </strong>
+                ) · {partnerInput.name} (
+                <strong
+                  title={milan.mangalDoshaB.reason}
+                  className={milan.mangalDoshaB.hasDosha ? 'text-pink-400' : 'text-cyan-300'}
+                >
+                  {milan.mangalDoshaB.hasDosha
+                    ? 'Yes'
+                    : milan.mangalDoshaB.cancelled
+                      ? 'Cancelled'
+                      : 'No'}
+                </strong>
+                )
+              </span>
+            </div>
 
-          <p className="mt-2.5 rounded-lg border border-cyan-400/25 bg-black/75 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
-            <strong className="text-[#67E8F9]">Plain-English Compatibility Readout:</strong>{' '}
-            {milanMeaning}
-          </p>
+            <p className="rounded-lg border border-cyan-400/25 bg-black/75 p-3 text-[11px] leading-relaxed text-[#CBD2E0]">
+              <strong className="text-[#67E8F9]">Plain-English Compatibility Readout:</strong>{' '}
+              {milanMeaning}
+            </p>
 
-          {/* 8 Kootas Table */}
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/15 text-[10px] text-[#9BA3B8] uppercase">
-                  <th className="py-2 pr-3">Koota</th>
-                  <th className="py-2 pr-3">{chart.input.name}</th>
-                  <th className="py-2 pr-3">{partnerInput.name}</th>
-                  <th className="py-2 text-right">Points</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/10">
-                {milan.kootas.map((k) => (
-                  <tr key={k.name}>
-                    <td className="py-2 pr-3 font-medium text-white">{k.name}</td>
-                    <td className="py-2 pr-3 text-[#CBD2E0]">{k.personA}</td>
-                    <td className="py-2 pr-3 text-[#CBD2E0]">{k.personB}</td>
-                    <td className="font-data py-2 text-right text-[#67E8F9]">
-                      {k.points} / {k.maxPoints}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="mt-4 flex flex-wrap gap-2.5">
             <button
               type="button"
               onClick={handleRunMilanReading}
               disabled={loadingMilan}
-              className="flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-4 font-display text-xs font-bold tracking-wider text-black uppercase transition-colors hover:bg-cyan-300 disabled:opacity-50"
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-white px-4 font-display text-xs font-bold tracking-wider text-black uppercase transition-colors hover:bg-cyan-300 disabled:opacity-50"
             >
               <Sparkles className="h-4 w-4" />
               {loadingMilan ? 'Analyzing Compatibility...' : 'AI Kundli Milan Reading'}
             </button>
+
+            {milanError && (
+              <p className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                {milanError}
+              </p>
+            )}
           </div>
 
-          {milanError && (
-            <p className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-              {milanError}
-            </p>
-          )}
-
-          {milanReading && (
-            <div className="mt-4 rounded-lg border border-cyan-400/35 bg-black/90 p-4">
-              <div className="mb-2 flex items-center justify-between border-b border-white/15 pb-2">
-                <span className="font-data text-[11px] text-[#67E8F9]">
-                  {milanReading.modelUsed}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onSaveToJournal(
-                      'milan',
-                      milanReading,
-                      `Kundli Milan: ${chart.input.name} & ${partnerInput.name} (${milan.totalPoints}/36)`,
-                    )
-                  }
-                  className="cursor-pointer rounded-lg border border-white/25 px-2.5 py-1 text-[11px] text-white hover:border-cyan-400 hover:text-cyan-300"
-                >
-                  Save to Journal
-                </button>
-              </div>
-              <MarkdownRenderer content={milanReading.content} />
+          {/* Right Studio Column: 8 Kootas Breakdown + AI Output */}
+          <div className="min-w-0 space-y-4 lg:col-span-7">
+            <div className="overflow-x-auto rounded-lg border border-white/10 bg-black/60 p-3">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-white/15 text-[10px] text-[#9BA3B8] uppercase">
+                    <th className="py-2 pr-3">Koota</th>
+                    <th className="py-2 pr-3">{chart.input.name}</th>
+                    <th className="py-2 pr-3">{partnerInput.name}</th>
+                    <th className="py-2 text-right">Points</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {milan.kootas.map((k) => (
+                    <tr key={k.name}>
+                      <td className="py-2 pr-3 font-medium text-white">{k.name}</td>
+                      <td className="py-2 pr-3 text-[#CBD2E0]">{k.personA}</td>
+                      <td className="py-2 pr-3 text-[#CBD2E0]">{k.personB}</td>
+                      <td className="font-data py-2 text-right text-[#67E8F9]">
+                        {k.points} / {k.maxPoints}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
+
+            {milanReading && (
+              <div className="rounded-lg border border-cyan-400/35 bg-black/90 p-4">
+                <div className="mb-2 flex items-center justify-between border-b border-white/15 pb-2">
+                  <span className="font-data text-[11px] text-[#67E8F9]">
+                    {milanReading.modelUsed}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSaveToJournal(
+                        'milan',
+                        milanReading,
+                        `Kundli Milan: ${chart.input.name} & ${partnerInput.name} (${milan.totalPoints}/36)`,
+                      )
+                    }
+                    className="cursor-pointer rounded-lg border border-white/25 px-2.5 py-1 text-[11px] text-white hover:border-cyan-400 hover:text-cyan-300"
+                  >
+                    Save to Journal
+                  </button>
+                </div>
+                <MarkdownRenderer content={milanReading.content} />
+              </div>
+            )}
+          </div>
         </div>
-      </section>
       </div>
     </div>
   );

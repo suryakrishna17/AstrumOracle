@@ -69,81 +69,89 @@ export function NumerologyTab({ chart, onCallOracle, onSaveToJournal }: Props) {
   return (
     <div className="space-y-6">
       {/* Top 4 Core Numbers Hero Cards */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="celestial-glass-gold rounded-xl p-5">
-          <span className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
-            Driver / Mulank (Birth Day)
-          </span>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="font-display text-3xl font-extrabold text-white">
-              {profile.driverNumber}
+      <section className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="celestial-glass-gold flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <span className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
+              Driver / Mulank (Birth Day)
             </span>
-            <span className="font-data text-xs text-[#C084FC]">
-              Ruled by {profile.driverRuler}
-            </span>
+            <div className="mt-2 flex items-baseline gap-2.5">
+              <span className="font-display text-3xl font-extrabold text-white">
+                {profile.driverNumber}
+              </span>
+              <span className="font-data text-xs text-[#C084FC]">
+                Ruled by {profile.driverRuler}
+              </span>
+            </div>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#CBD2E0]">
+          <p className="mt-3 text-xs leading-relaxed text-[#CBD2E0]">
             {profile.driverTrait}
           </p>
         </div>
 
-        <div className="celestial-glass-gold rounded-xl p-5">
-          <span className="font-data text-[10px] font-semibold tracking-wider text-[#C084FC] uppercase">
-            Life Path / Bhagyank
-          </span>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="font-display text-3xl font-extrabold text-white">
-              {profile.lifePathNumber}
+        <div className="celestial-glass-gold flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <span className="font-data text-[10px] font-semibold tracking-wider text-[#C084FC] uppercase">
+              Life Path / Bhagyank
             </span>
-            <span className="font-data text-xs text-[#67E8F9]">
-              Ruled by {profile.lifePathRuler}
-            </span>
+            <div className="mt-2 flex items-baseline gap-2.5">
+              <span className="font-display text-3xl font-extrabold text-white">
+                {profile.lifePathNumber}
+              </span>
+              <span className="font-data text-xs text-[#67E8F9]">
+                Ruled by {profile.lifePathRuler}
+              </span>
+            </div>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#CBD2E0]">
+          <p className="mt-3 text-xs leading-relaxed text-[#CBD2E0]">
             {profile.lifePathStory}
           </p>
         </div>
 
-        <div className="celestial-glass-gold rounded-xl p-5">
-          <span className="font-data text-[10px] font-semibold tracking-wider text-[#F472B6] uppercase">
-            Chaldean Name Number
-          </span>
-          <div className="mt-2 flex items-baseline gap-2.5">
-            <span className="font-display text-3xl font-extrabold text-white">
-              {profile.nameAnalysis.chaldeanCompound}/{profile.nameAnalysis.chaldeanRoot}
+        <div className="celestial-glass-gold flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <span className="font-data text-[10px] font-semibold tracking-wider text-[#F472B6] uppercase">
+              Chaldean Name Number
             </span>
-            <span
-              className={`rounded px-1.5 py-0.5 font-data text-[10px] ${
-                profile.nameAnalysis.harmonyVerdict === 'Strong Harmony'
-                  ? 'bg-cyan-500/20 text-cyan-300'
-                  : profile.nameAnalysis.harmonyVerdict === 'Needs Adjustment'
-                    ? 'bg-pink-500/20 text-pink-300'
-                    : 'bg-white/10 text-[#CBD2E0]'
-              }`}
-            >
-              {profile.nameAnalysis.harmonyVerdict}
-            </span>
+            <div className="mt-2 flex items-baseline gap-2.5">
+              <span className="font-display text-3xl font-extrabold text-white">
+                {profile.nameAnalysis.chaldeanCompound}/{profile.nameAnalysis.chaldeanRoot}
+              </span>
+              <span
+                className={`rounded px-1.5 py-0.5 font-data text-[10px] ${
+                  profile.nameAnalysis.harmonyVerdict === 'Strong Harmony'
+                    ? 'bg-cyan-500/20 text-cyan-300'
+                    : profile.nameAnalysis.harmonyVerdict === 'Needs Adjustment'
+                      ? 'bg-pink-500/20 text-pink-300'
+                      : 'bg-white/10 text-[#CBD2E0]'
+                }`}
+              >
+                {profile.nameAnalysis.harmonyVerdict}
+              </span>
+            </div>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#CBD2E0]">
+          <p className="mt-3 text-xs leading-relaxed text-[#CBD2E0]">
             Pythagorean Expr: <strong className="text-white">{profile.nameAnalysis.pythagoreanExpression}</strong> ·
             Soul Urge: <strong className="text-white">{profile.nameAnalysis.soulUrge}</strong> ·
             Outer Vibe: <strong className="text-white">{profile.nameAnalysis.personality}</strong>
           </p>
         </div>
 
-        <div className="celestial-glass-gold rounded-xl p-5">
-          <span className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
-            Active Timing Cycle
-          </span>
-          <div className="mt-2 flex items-baseline gap-3">
-            <span className="font-display text-3xl font-extrabold text-white">
-              Year {profile.personalYear}
+        <div className="celestial-glass-gold flex flex-col justify-between rounded-xl p-5">
+          <div>
+            <span className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
+              Active Timing Cycle
             </span>
-            <span className="font-data text-xs text-[#C084FC]">
-              Month {profile.personalMonth} · Day {profile.personalDay}
-            </span>
+            <div className="mt-2 flex items-baseline gap-3">
+              <span className="font-display text-3xl font-extrabold text-white">
+                Year {profile.personalYear}
+              </span>
+              <span className="font-data text-xs text-[#C084FC]">
+                Month {profile.personalMonth} · Day {profile.personalDay}
+              </span>
+            </div>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-[#CBD2E0]">
+          <p className="mt-3 text-xs leading-relaxed text-[#CBD2E0]">
             {profile.personalYearSummary}
           </p>
         </div>
@@ -409,7 +417,7 @@ export function NumerologyTab({ chart, onCallOracle, onSaveToJournal }: Props) {
                 12-Month Personal Cycle Roadmap
               </h3>
             </div>
-            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 text-xs">
               {profile.monthByMonth.map((m, idx) => (
                 <div
                   key={m.monthLabel}

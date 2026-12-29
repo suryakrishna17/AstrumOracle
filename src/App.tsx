@@ -175,7 +175,7 @@ export default function App() {
 
   // Journal
   const [journal, setJournal] = useState<JournalEntry[]>(() => loadJournal());
-  const [journalFilter, setJournalFilter] = useState<'all' | 'natal' | 'daily' | 'monthly' | 'milan' | 'tarot' | 'synthesis'>('all');
+  const [journalFilter, setJournalFilter] = useState<'all' | JournalEntry['mode']>('all');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   const liveResonances = useMemo(
@@ -572,9 +572,9 @@ export default function App() {
 
       {/* Iridescent Hero Observatory Telemetry Banner */}
       <section className="relative z-10 border-b border-white/15">
-        <div className="mx-auto max-w-7xl px-3 pt-4 pb-5 sm:px-6 sm:pt-7 sm:pb-6">
+        <div className="mx-auto max-w-7xl px-3 pt-3 pb-4 sm:px-6 sm:pt-5 sm:pb-5">
           {/* 3-Column Spec Sheet Row */}
-          <div className="font-data grid grid-cols-1 gap-1.5 border-b border-white/10 pb-3 text-[11px] tracking-wider text-[#C7CDD8] sm:grid-cols-3 sm:gap-2 sm:pb-4">
+          <div className="font-data grid grid-cols-1 gap-1.5 border-b border-white/10 pb-2.5 text-[11px] tracking-wider text-[#C7CDD8] sm:grid-cols-3 sm:gap-2 sm:pb-3">
             <span className="truncate">
               ACTIVE CHART · <strong className="text-white">{birthInput.name.toUpperCase()}</strong>
             </span>
@@ -665,10 +665,12 @@ export default function App() {
         )}
         {/* ==================== TAB 1: NATAL OBSERVATORY ==================== */}
         {activeTab === 'observatory' && (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left Column: Birth Form + Wheel */}
-            <section className="min-w-0 space-y-6 lg:col-span-5">
-              <div className="celestial-glass rounded-xl p-4 sm:p-5">
+          <div className="space-y-5">
+            {/* Band 1: Birth Coordinates + Live Cosmic Life Pulse & Big Three (Matched Height Bento) */}
+            <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+              <div className="min-w-0 flex flex-col lg:col-span-5">
+                <div className="celestial-glass flex flex-1 flex-col justify-between rounded-xl p-4 sm:p-5">
+                  <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
                   <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                     Birth Coordinates
@@ -883,6 +885,7 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+                  </div>
 
                 <div className="mt-4 flex flex-wrap gap-2.5">
                   <button
@@ -902,8 +905,86 @@ export default function App() {
                     {loadingOracle ? 'Reading Sky...' : 'AI Natal Reading'}
                   </button>
                 </div>
+                </div>
               </div>
 
+              {/* Band 1 Right: Big Three Summary + Live Cosmic Life Pulse HUD */}
+              <div className="min-w-0 flex flex-col gap-5 lg:col-span-7">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div className="celestial-glass-gold rounded-xl p-4">
+                    <p className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
+                      ☉ Sun Sign
+                    </p>
+                    <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
+                      {tradition === 'western' ? sun.tropicalSign : sun.siderealSign}
+                    </p>
+                    <p className="font-data mt-1 text-xs text-[#A3ACBE]">
+                      {formatDegree(
+                        tradition === 'western' ? sun.tropicalDegree : sun.siderealDegree,
+                      )}{' '}
+                      · House {tradition === 'western' ? sun.houseWestern : sun.houseVedic}
+                    </p>
+                    {tradition === 'vedic' && (
+                      <p className="mt-1 text-[11px] text-[#C084FC]">
+                        {sun.vedicSignName} · {sun.nakshatra} P{sun.nakshatraPada}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="celestial-glass-gold rounded-xl p-4">
+                    <p className="font-data text-[10px] font-semibold tracking-wider text-[#C084FC] uppercase">
+                      ☽ Moon Sign
+                    </p>
+                    <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
+                      {tradition === 'western' ? moon.tropicalSign : moon.siderealSign}
+                    </p>
+                    <p className="font-data mt-1 text-xs text-[#A3ACBE]">
+                      {formatDegree(
+                        tradition === 'western' ? moon.tropicalDegree : moon.siderealDegree,
+                      )}{' '}
+                      · House {tradition === 'western' ? moon.houseWestern : moon.houseVedic}
+                    </p>
+                    {tradition === 'vedic' && (
+                      <p className="mt-1 text-[11px] text-[#67E8F9]">
+                        {moon.vedicSignName} · {moon.nakshatra} P{moon.nakshatraPada}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="celestial-glass-gold rounded-xl p-4">
+                    <p className="font-data text-[10px] font-semibold tracking-wider text-[#F472B6] uppercase">
+                      ↑ Ascendant (Rising)
+                    </p>
+                    <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
+                      {tradition === 'western'
+                        ? chart.ascendantSignWestern
+                        : chart.ascendantSignVedic}
+                    </p>
+                    <p className="font-data mt-1 text-xs text-[#A3ACBE]">
+                      {formatDegree(
+                        tradition === 'western'
+                          ? chart.ascendantDegreeWestern
+                          : chart.ascendantDegreeVedic,
+                      )}{' '}
+                      · House 1
+                    </p>
+                    {tradition === 'vedic' && (
+                      <p className="mt-1 text-[11px] text-[#67E8F9]">
+                        {chart.ascendantVedicName} · {chart.ascendantNakshatra} P
+                        {chart.ascendantPada}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <CosmicPulseCard chart={chart} tradition={tradition} />
+              </div>
+            </div>
+
+            {/* Band 2: Balanced 2-Column Telemetry Workspace */}
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+              {/* Left Column: Celestial Wheel + Key Aspects + 90-Day Peaks */}
+              <section className="min-w-0 space-y-5 lg:col-span-5">
               {/* Natal Wheel SVG + Interactive Bi-Wheel Transit Scrubber */}
               <div className="celestial-glass rounded-xl p-5">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -1024,81 +1105,76 @@ export default function App() {
                   </div>
                 )}
               </div>
+
+              {/* Key Natal Aspects & Upcoming 90-Day Peaks in Left Column */}
+              {proTelemetry && (
+                <>
+                  <div className="celestial-glass rounded-xl p-5">
+                    <h3 className="font-display mb-3 text-sm font-semibold tracking-wider text-white uppercase">
+                      Key Natal Aspects
+                    </h3>
+                    <div className="space-y-2 text-xs">
+                      {chart.aspects.slice(0, 6).map((a, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-white">
+                              {a.planetA} <span className="text-[#67E8F9]">{a.aspectName}</span>{' '}
+                              {a.planetB}
+                            </span>
+                            <span className="font-data text-[11px] text-[#9BA3B8]">{a.orb}°</span>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
+                            {deduceAspectMeaning(a)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="celestial-glass rounded-xl p-5">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
+                        Upcoming 90-Day Peaks
+                      </h3>
+                      <span className="font-data text-[10px] text-[#C084FC]">
+                        Age {chart.annualProfection.age} · H{chart.annualProfection.house} ({chart.annualProfection.timeLord})
+                      </span>
+                    </div>
+                    <div className="space-y-2 text-xs">
+                      {chart.upcomingTransits.length > 0 ? (
+                        chart.upcomingTransits.slice(0, 6).map((u, idx) => (
+                          <div
+                            key={idx}
+                            className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-white">
+                                <strong className="font-data text-[#67E8F9]">{u.peakDate}</strong> ·{' '}
+                                {u.transitPlanet} {u.aspectName.toLowerCase()} {u.natalPlanet}
+                              </span>
+                              <span className="font-data text-[11px] text-[#9BA3B8]">{u.exactOrb}°</span>
+                            </div>
+                            <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
+                              {deduceUpcomingPeakPrediction(u, tradition)}
+                            </p>
+                          </div>
+                        ))
+                      ) : (
+                        <p className="text-[#9BA3B8]">
+                          No exact major hits (&le; 1.0°) in the next 90 days.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
             </section>
 
-            {/* Right Column: Big Three, Ephemeris, Transits, AI Reading */}
-            <section className="min-w-0 space-y-6 lg:col-span-7">
-              {/* Big Three Summary */}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="celestial-glass-gold rounded-xl p-4">
-                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#67E8F9] uppercase">
-                    ☉ Sun Sign
-                  </p>
-                  <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
-                    {tradition === 'western' ? sun.tropicalSign : sun.siderealSign}
-                  </p>
-                  <p className="font-data mt-1 text-xs text-[#A3ACBE]">
-                    {formatDegree(
-                      tradition === 'western' ? sun.tropicalDegree : sun.siderealDegree,
-                    )}{' '}
-                    · House {tradition === 'western' ? sun.houseWestern : sun.houseVedic}
-                  </p>
-                  {tradition === 'vedic' && (
-                    <p className="mt-1 text-[11px] text-[#C084FC]">
-                      {sun.vedicSignName} · {sun.nakshatra} P{sun.nakshatraPada}
-                    </p>
-                  )}
-                </div>
-
-                <div className="celestial-glass-gold rounded-xl p-4">
-                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#C084FC] uppercase">
-                    ☽ Moon Sign
-                  </p>
-                  <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
-                    {tradition === 'western' ? moon.tropicalSign : moon.siderealSign}
-                  </p>
-                  <p className="font-data mt-1 text-xs text-[#A3ACBE]">
-                    {formatDegree(
-                      tradition === 'western' ? moon.tropicalDegree : moon.siderealDegree,
-                    )}{' '}
-                    · House {tradition === 'western' ? moon.houseWestern : moon.houseVedic}
-                  </p>
-                  {tradition === 'vedic' && (
-                    <p className="mt-1 text-[11px] text-[#67E8F9]">
-                      {moon.vedicSignName} · {moon.nakshatra} P{moon.nakshatraPada}
-                    </p>
-                  )}
-                </div>
-
-                <div className="celestial-glass-gold rounded-xl p-4">
-                  <p className="font-data text-[10px] font-semibold tracking-wider text-[#F472B6] uppercase">
-                    ↑ Ascendant (Rising)
-                  </p>
-                  <p className="font-display mt-1.5 text-lg font-bold tracking-wide text-white uppercase">
-                    {tradition === 'western'
-                      ? chart.ascendantSignWestern
-                      : chart.ascendantSignVedic}
-                  </p>
-                  <p className="font-data mt-1 text-xs text-[#A3ACBE]">
-                    {formatDegree(
-                      tradition === 'western'
-                        ? chart.ascendantDegreeWestern
-                        : chart.ascendantDegreeVedic,
-                    )}{' '}
-                    · House 1
-                  </p>
-                  {tradition === 'vedic' && (
-                    <p className="mt-1 text-[11px] text-[#67E8F9]">
-                      {chart.ascendantVedicName} · {chart.ascendantNakshatra} P
-                      {chart.ascendantPada}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              {/* Standout Live Cosmic Life Pulse HUD */}
-              <CosmicPulseCard chart={chart} tradition={tradition} />
-
+            {/* Right Column: Plain-English Deduction, Q&A & Ephemeris */}
+            <section className="min-w-0 space-y-5 lg:col-span-7">
               {/* Live Plain-English Scenario Deduction */}
               <div className="celestial-glass rounded-xl p-5">
                 <div className="border-b border-white/15 pb-3">
@@ -1457,73 +1533,10 @@ export default function App() {
                   </table>
                 </div>
               </div>
-
-              {/* Natal Aspects & Active Transits */}
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="celestial-glass rounded-xl p-5">
-                  <h3 className="font-display mb-3 text-sm font-semibold tracking-wider text-white uppercase">
-                    Key Natal Aspects
-                  </h3>
-                  <div className="space-y-2 text-xs">
-                    {chart.aspects.slice(0, 6).map((a, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-white">
-                            {a.planetA} <span className="text-[#67E8F9]">{a.aspectName}</span>{' '}
-                            {a.planetB}
-                          </span>
-                          <span className="font-data text-[11px] text-[#9BA3B8]">{a.orb}°</span>
-                        </div>
-                        <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
-                          {deduceAspectMeaning(a)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="celestial-glass rounded-xl p-5">
-                  <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-display text-sm font-semibold tracking-wider text-white uppercase">
-                      Upcoming 90-Day Peaks
-                    </h3>
-                    <span className="font-data text-[10px] text-[#C084FC]">
-                      Age {chart.annualProfection.age} · H{chart.annualProfection.house} ({chart.annualProfection.timeLord})
-                    </span>
-                  </div>
-                  <div className="space-y-2 text-xs">
-                    {chart.upcomingTransits.length > 0 ? (
-                      chart.upcomingTransits.slice(0, 6).map((u, idx) => (
-                        <div
-                          key={idx}
-                          className="rounded-lg border border-white/10 bg-black/75 px-3 py-2"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-white">
-                              <strong className="font-data text-[#67E8F9]">{u.peakDate}</strong> ·{' '}
-                              {u.transitPlanet} {u.aspectName.toLowerCase()} {u.natalPlanet}
-                            </span>
-                            <span className="font-data text-[11px] text-[#9BA3B8]">{u.exactOrb}°</span>
-                          </div>
-                          <p className="mt-1 text-[11px] leading-snug text-[#CBD2E0]">
-                            {deduceUpcomingPeakPrediction(u, tradition)}
-                          </p>
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-[#9BA3B8]">
-                        No exact major hits (&le; 1.0°) in the next 90 days.
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
                 </>
               )}
             </section>
+            </div>
           </div>
         )}
 
@@ -1673,7 +1686,15 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-start justify-center gap-6">
+              <div
+                className={
+                  spreadType === 'daily'
+                    ? 'flex justify-center'
+                    : spreadType === 'three-card'
+                      ? 'grid grid-cols-1 justify-items-center gap-6 md:grid-cols-3'
+                      : 'grid grid-cols-1 justify-items-center gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5'
+                }
+              >
                 {drawnCards.map((drawn, idx) => (
                   <TarotCardView
                     key={`${drawn.card.id}-${idx}`}
@@ -1947,7 +1968,7 @@ export default function App() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {(['all', 'daily', 'monthly', 'natal', 'milan', 'tarot', 'synthesis'] as const).map((f) => (
+                {(['all', 'daily', 'monthly', 'natal', 'milan', 'numerology', 'tarot', 'synthesis', 'chat'] as const).map((f) => (
                   <button
                     key={f}
                     type="button"
@@ -1982,7 +2003,7 @@ export default function App() {
                 </p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                 {filteredJournal.map((entry) => (
                   <article key={entry.id} className="celestial-glass rounded-xl p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/15 pb-3">
