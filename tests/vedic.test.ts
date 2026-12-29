@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { calculateNatalChart } from '../shared/astrologyEngine.ts';
 import {
+  computeCosmicPulse,
   deduceAspectMeaning,
   deduceAshtakavargaStory,
   deduceChartScenario,
@@ -340,5 +341,14 @@ describe('Vedic Jyotish Engine', () => {
     });
     assert.equal(res.engine, 'local-celestial');
     assert.ok(res.content.includes('Career & Job'));
+  });
+
+  it('computes Cosmic Life Pulse gauges cleanly across career, love, money & focus', () => {
+    const pulse = computeCosmicPulse(chartA, 'vedic', new Date('2026-12-29T06:00:00Z'));
+    assert.equal(pulse.areas.length, 4);
+    assert.ok(pulse.overallScore >= 38 && pulse.overallScore <= 98);
+    assert.ok(pulse.areas.every((a) => a.score >= 38 && a.score <= 98 && a.insight.length > 15));
+    assert.match(pulse.peakWindow, /^\d{2}:\d{2}–\d{2}:\d{2}$/);
+    assert.ok(pulse.cosmicSignature.includes('Yogini'));
   });
 });

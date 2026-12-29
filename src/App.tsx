@@ -42,6 +42,7 @@ import type {
 } from '../shared/types';
 import { AiSettingsModal } from './components/AiSettingsModal';
 import { AskOraclePanel } from './components/AskOraclePanel';
+import { CosmicPulseCard } from './components/CosmicPulseCard';
 import { IridescentBackdrop } from './components/IridescentBackdrop';
 import { AstroidEmblem, IridescentSplitCta } from './components/IridescentCta';
 import { LocationSearchField } from './components/LocationSearchField';
@@ -1091,6 +1092,9 @@ export default function App() {
                   )}
                 </div>
               </div>
+
+              {/* Standout Live Cosmic Life Pulse HUD */}
+              <CosmicPulseCard chart={chart} tradition={tradition} />
 
               {/* Live Plain-English Scenario Deduction */}
               <div className="celestial-glass rounded-xl p-5">

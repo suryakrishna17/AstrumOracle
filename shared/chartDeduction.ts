@@ -13,10 +13,16 @@ import type {
   ShadbalaItem,
   UpcomingTransitPeak,
 } from './types.js';
+import { calculateNumerologyProfile } from './numerologyEngine.js';
 import {
+  buildForecastContext,
+  calculateAshtakavarga,
+  calculateDailyMuhurta,
   calculateGochara,
+  calculateShadbala,
   calculateVarshaphal,
   calculateVimshottariDasha,
+  calculateYoginiDasha,
   detectVedicYogas,
 } from './vedicEngine.js';
 
@@ -534,4 +540,159 @@ export function deduceUpcomingPeakPrediction(
         ? 'brings a clear spotlight or fresh start'
         : 'triggers a decision or pressure test to resolve something directly';
   return `Around ${peak.peakDate}, sky ${peak.transitPlanet} (${tDomain}) meets your natal ${peak.natalPlanet} — this ${tone} in ${houseArea}.`;
+}
+
+export interface CosmicPulseArea {
+  id: 'career' | 'love' | 'money' | 'focus';
+  label: string;
+  score: number;
+  status: 'Peak' | 'Supportive' | 'Steady' | 'Mindful';
+  insight: string;
+}
+
+export interface CosmicPulseSummary {
+  overallScore: number;
+  headline: string;
+  peakWindow: string;
+  cautionWindow: string;
+  taraLabel: string;
+  cosmicSignature: string;
+  areas: CosmicPulseArea[];
+}
+
+function clampPulse(v: number): number {
+  return Math.max(38, Math.min(98, Math.round(v)));
+}
+
+function pulseStatus(score: number): CosmicPulseArea['status'] {
+  if (score >= 82) return 'Peak';
+  if (score >= 70) return 'Supportive';
+  if (score >= 56) return 'Steady';
+  return 'Mindful';
+}
+
+export function computeCosmicPulse(
+  chart: NatalChart,
+  tradition: AstrologyTradition,
+  nowDate: Date = new Date(),
+): CosmicPulseSummary {
+  const dasha = calculateVimshottariDasha(chart, nowDate);
+  const yogini = calculateYoginiDasha(chart, nowDate);
+  const shadbala = calculateShadbala(chart);
+  const av = calculateAshtakavarga(chart);
+  const gochara = calculateGochara(chart, nowDate);
+  const muhurta = calculateDailyMuhurta(
+    nowDate,
+    chart.input.latitude,
+    chart.input.longitude,
+    chart.input.timezoneOffsetHours,
+  );
+  const fc = buildForecastContext(chart, 'daily', nowDate);
+  const num = calculateNumerologyProfile(chart.input, nowDate);
+
+  const ascIdx = Math.floor(chart.ascendantSidereal / 30) % 12;
+  const houseBindus = (h: number) => av.sarvashtakavarga[(ascIdx + (h - 1)) % 12] ?? 28;
+  const shadbalaPct = (planet: string) =>
+    shadbala.find((s) => s.planet === planet)?.percentage ?? 95;
+  const isGocharaFav = (planet: string) =>
+    Boolean(gochara.transits.find((g) => g.planet === planet)?.favorable);
+
+  const mdLord = dasha.currentMahadasha.lord;
+  const adLord = dasha.currentAntardasha.lord;
+  const pdLord = dasha.currentPratyantardasha.lord;
+  const taraBonus =
+    fc.taraBala.quality === 'Auspicious' ? 8 : fc.taraBala.quality === 'Mixed' ? 2 : -6;
+  const sadePenalty = gochara.sadeSatiStatus.startsWith('Active') ? -6 : 3;
+
+  const careerScore = clampPulse(
+    52 +
+      (houseBindus(10) - 25) * 1.4 +
+      (shadbalaPct('Saturn') + shadbalaPct('Sun') - 190) * 0.12 +
+      (['Sun', 'Saturn', 'Jupiter', 'Mercury'].includes(adLord) ? 7 : 2) +
+      (isGocharaFav('Sun') || isGocharaFav('Jupiter') ? 6 : 0) +
+      (num.personalYear === 1 || num.personalYear === 8 ? 5 : 2),
+  );
+
+  const loveScore = clampPulse(
+    54 +
+      ((houseBindus(5) + houseBindus(7)) / 2 - 25) * 1.2 +
+      (shadbalaPct('Venus') + shadbalaPct('Moon') - 185) * 0.12 +
+      (['Venus', 'Moon', 'Jupiter'].includes(pdLord) || adLord === 'Venus' ? 9 : 2) +
+      (isGocharaFav('Venus') ? 6 : 0) +
+      sadePenalty,
+  );
+
+  const moneyScore = clampPulse(
+    50 +
+      ((houseBindus(2) + houseBindus(11)) / 2 - 25) * 1.3 +
+      (shadbalaPct('Jupiter') + shadbalaPct('Mercury') - 175) * 0.12 +
+      (isGocharaFav('Jupiter') || isGocharaFav('Venus') ? 6 : 0) +
+      (num.personalYear === 3 || num.personalYear === 6 || num.personalYear === 8 ? 5 : 1),
+  );
+
+  const focusScore = clampPulse(
+    54 +
+      (shadbalaPct('Mercury') + shadbalaPct('Jupiter') - 175) * 0.14 +
+      taraBonus +
+      (['Mercury', 'Jupiter', 'Ketu'].includes(adLord) ? 7 : 2) +
+      (num.personalDay === 3 || num.personalDay === 5 || num.personalDay === 7 ? 5 : 2),
+  );
+
+  const areas: CosmicPulseArea[] = [
+    {
+      id: 'career',
+      label: 'Career & Drive',
+      score: careerScore,
+      status: pulseStatus(careerScore),
+      insight:
+        careerScore >= 75
+          ? 'Strong executive traction—ideal for pitching work, interviews, or visible milestones.'
+          : 'Methodical consistency beats rushed moves today; focus on core craft and deliverables.',
+    },
+    {
+      id: 'love',
+      label: 'Love & Harmony',
+      score: loveScore,
+      status: pulseStatus(loveScore),
+      insight:
+        loveScore >= 75
+          ? 'Warm relational openness—good window for candid affection, dates, or honest talks.'
+          : 'Lead with patience and listen closely before reacting to small misunderstandings.',
+    },
+    {
+      id: 'money',
+      label: 'Money & Gains',
+      score: moneyScore,
+      status: pulseStatus(moneyScore),
+      insight:
+        moneyScore >= 75
+          ? `Supportive ${houseBindus(11)}-pt H11 gains alignment—favorable for deals and referrals.`
+          : 'Keep spending intentional and review details cleanly before signing financial commitments.',
+    },
+    {
+      id: 'focus',
+      label: 'Focus & Study',
+      score: focusScore,
+      status: pulseStatus(focusScore),
+      insight:
+        focusScore >= 75
+          ? `Sharp mental bandwidth (${fc.taraBala.name.split(' ')[0]} Tara)—great for deep study and strategy.`
+          : 'Work in calm focused blocks and verify important messages or test details twice.',
+    },
+  ];
+
+  const overallScore = Math.round(
+    (careerScore + loveScore + moneyScore + focusScore) / 4,
+  );
+  const strongest = [...areas].sort((a, b) => b.score - a.score)[0];
+
+  return {
+    overallScore,
+    headline: `Today peaks in ${strongest.label} (${strongest.score}%) under ${mdLord}/${adLord} Dasha × Personal Year ${num.personalYear} (${tradition === 'western' ? 'Tropical' : 'Vedic'} synthesis).`,
+    peakWindow: `${muhurta.abhijitMuhurta.startTime}–${muhurta.abhijitMuhurta.endTime}`,
+    cautionWindow: `${muhurta.rahuKaal.startTime}–${muhurta.rahuKaal.endTime}`,
+    taraLabel: fc.taraBala.name.split(' ')[0],
+    cosmicSignature: `${mdLord}/${adLord}/${pdLord} · ${yogini.currentYogini.yogini} Yogini · PY ${num.personalYear}/PD ${num.personalDay}`,
+    areas,
+  };
 }
