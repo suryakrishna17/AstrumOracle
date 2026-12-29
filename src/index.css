@@ -13,13 +13,19 @@
 
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     font-family: var(--font-sans);
     background-color: #000000;
     color: #f5f7fa;
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  button, a, select, input {
+    touch-action: manipulation;
   }
 
   h1, h2, h3, .font-editorial, .font-display {
@@ -193,6 +199,14 @@
 }
 .rotate-y-180 {
   transform: rotateY(180deg);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -43,7 +43,7 @@ export function AiSettingsModal({ open, config, onSave, onClose }: Props) {
       aria-modal="true"
       aria-labelledby="ai-settings-title"
     >
-      <div className="celestial-glass-gold w-full max-w-lg rounded-xl p-6">
+      <div className="celestial-glass-gold max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-xl p-5 sm:p-6">
         <div className="flex items-start justify-between border-b border-white/15 pb-4">
           <div>
             <h2 id="ai-settings-title" className="font-display text-lg font-semibold tracking-wider text-white uppercase">

@@ -233,7 +233,7 @@ export function VedicJyotishTab({
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left Column: Kundli Chart + Panchang */}
-      <section className="space-y-6 lg:col-span-5">
+      <section className="min-w-0 space-y-6 lg:col-span-5">
         <div className="celestial-glass rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
             <div>
@@ -516,7 +516,7 @@ export function VedicJyotishTab({
       </section>
 
       {/* Right Column: Ask Oracle Q&A + Vimshottari Dasha + Kundli Milan */}
-      <section className="space-y-6 lg:col-span-7">
+      <section className="min-w-0 space-y-6 lg:col-span-7">
         <AskOraclePanel
           chart={chart}
           tradition="vedic"
@@ -711,7 +711,7 @@ export function VedicJyotishTab({
               <h4 className="font-data text-[11px] font-semibold text-[#F472B6] uppercase">
                 {activeMaha.lord} / {activeAntar.lord} / {activePratyantar.lord} → 4th-Level Sookshma Windows
               </h4>
-              <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-9">
+              <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-9">
                 {sookshmadashas.map((s) => (
                   <div
                     key={`${s.lord}-${s.startDate}`}
@@ -947,7 +947,7 @@ export function VedicJyotishTab({
             </div>
           </div>
 
-          <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 lg:grid-cols-6">
             {monthlyCalendar.map((day, idx) => {
               const selected = idx === selectedCalIdx;
               const style =

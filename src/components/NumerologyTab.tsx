@@ -152,7 +152,7 @@ export function NumerologyTab({ chart, onCallOracle, onSaveToJournal }: Props) {
       {/* Main Split: Lo Shu 3x3 Grid & Remedies + Life Guidance & Name Tester */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Lo Shu Grid & Planes */}
-        <section className="space-y-6 lg:col-span-5">
+        <section className="min-w-0 space-y-6 lg:col-span-5">
           <div className="celestial-glass rounded-xl p-5">
             <div className="flex items-center justify-between border-b border-white/15 pb-3">
               <div className="flex items-center gap-2">
@@ -298,7 +298,7 @@ export function NumerologyTab({ chart, onCallOracle, onSaveToJournal }: Props) {
         </section>
 
         {/* Right Column: Plain-English Life Areas, Name Tester, 12-Month Calendar & AI Reading */}
-        <section className="space-y-6 lg:col-span-7">
+        <section className="min-w-0 space-y-6 lg:col-span-7">
           <div className="celestial-glass rounded-xl p-5">
             <div className="flex items-center gap-2 border-b border-white/15 pb-3">
               <Compass className="h-4 w-4 text-[#67E8F9]" />

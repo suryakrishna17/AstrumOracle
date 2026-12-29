@@ -487,23 +487,26 @@ export default function App() {
       <IridescentBackdrop />
 
       {/* Fixed Minimal HUD Top Header inspired by Iridescent.AI */}
-      <header className="sticky top-0 z-40 border-b border-white/15 bg-black/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-40 border-b border-white/15 bg-black/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-3 py-2.5 sm:px-6 sm:py-3">
           {/* Geometric Wordmark + Emblem */}
-          <div className="flex items-center gap-3">
-            <AstroidEmblem className="h-6 w-6 shrink-0 text-white" />
-            <div>
-              <h1 className="font-display text-sm font-bold tracking-[0.18em] text-white uppercase sm:text-base">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <AstroidEmblem className="h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" />
+            <div className="min-w-0">
+              <h1 className="font-display truncate text-xs font-bold tracking-[0.16em] text-white uppercase sm:text-base">
                 ASTRUM.ORACLE
               </h1>
-              <p className="font-data text-[10px] tracking-wider text-[#9BA3B8]">
+              <p className="font-data hidden text-[10px] tracking-wider text-[#9BA3B8] sm:block">
                 EPHEMERIS · TAROT · AI SYNTHESIS
               </p>
             </div>
           </div>
 
-          {/* Primary Navigation */}
-          <nav className="flex flex-wrap items-center gap-1" aria-label="Main workspace tabs">
+          {/* Primary Navigation — single swipeable row on mobile/tablet, centered on desktop */}
+          <nav
+            className="no-scrollbar order-3 flex w-full items-center gap-1 overflow-x-auto pt-1 pb-0.5 lg:order-2 lg:w-auto lg:overflow-visible lg:p-0"
+            aria-label="Main workspace tabs"
+          >
             {(
               [
                 { id: 'observatory', label: 'Natal Chart', icon: Compass },
@@ -521,7 +524,7 @@ export default function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus:outline-none ${
+                  className={`flex min-h-[38px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[#22D3EE] focus:outline-none sm:min-h-[40px] sm:px-3 ${
                     active
                       ? 'bg-white text-black hover:bg-white hover:text-black font-semibold'
                       : 'text-[#CBD2E0] hover:bg-white/10 hover:text-white'
@@ -535,7 +538,7 @@ export default function App() {
           </nav>
 
           {/* Tradition Toggle + Split CTA AI Settings */}
-          <div className="flex items-center gap-2.5">
+          <div className="order-2 flex shrink-0 items-center gap-2 lg:order-3">
             <div
               className="flex rounded-md border border-white/20 bg-black p-0.5"
               role="group"
@@ -546,7 +549,7 @@ export default function App() {
                   key={mode}
                   type="button"
                   onClick={() => setTradition(mode)}
-                  className={`min-h-[34px] cursor-pointer rounded px-2.5 font-data text-[11px] font-medium uppercase transition-colors ${
+                  className={`min-h-[32px] cursor-pointer rounded px-2 font-data text-[10px] font-medium uppercase transition-colors sm:min-h-[34px] sm:px-2.5 sm:text-[11px] ${
                     tradition === mode
                       ? 'bg-white text-black font-semibold'
                       : 'text-[#9BA3B8] hover:text-white'
@@ -569,18 +572,18 @@ export default function App() {
 
       {/* Iridescent Hero Observatory Telemetry Banner */}
       <section className="relative z-10 border-b border-white/15">
-        <div className="mx-auto max-w-7xl px-4 pt-7 pb-6 sm:px-6">
+        <div className="mx-auto max-w-7xl px-3 pt-4 pb-5 sm:px-6 sm:pt-7 sm:pb-6">
           {/* 3-Column Spec Sheet Row */}
-          <div className="font-data grid grid-cols-1 gap-2 border-b border-white/10 pb-4 text-[11px] tracking-wider text-[#C7CDD8] sm:grid-cols-3">
-            <span>
+          <div className="font-data grid grid-cols-1 gap-1.5 border-b border-white/10 pb-3 text-[11px] tracking-wider text-[#C7CDD8] sm:grid-cols-3 sm:gap-2 sm:pb-4">
+            <span className="truncate">
               ACTIVE CHART · <strong className="text-white">{birthInput.name.toUpperCase()}</strong>
             </span>
             <span className="sm:text-center">
               {tradition === 'western'
                 ? 'TROPICAL EPHEMERIS · VSOP87'
-                : `SIDEREAL LAHIRI · ${chart.ayanamsa}°`}
+                : `SIDEREAL ${chart.ayanamsaType.toUpperCase()} · ${chart.ayanamsa}°`}
             </span>
-            <span className="sm:text-right text-[#67E8F9]">
+            <span className="text-[#67E8F9] sm:text-right">
               ☉ {(tradition === 'western' ? sun.tropicalSign : sun.siderealSign).toUpperCase()} · ☽{' '}
               {(tradition === 'western' ? moon.tropicalSign : moon.siderealSign).toUpperCase()} · ↑{' '}
               {(tradition === 'western' ? chart.ascendantSignWestern : chart.ascendantSignVedic).toUpperCase()}
@@ -588,21 +591,21 @@ export default function App() {
           </div>
 
           {/* Oversized Split Display Title + Structural Rule + Split CTA */}
-          <div className="mt-5 space-y-2">
+          <div className="mt-4 space-y-2 sm:mt-5">
             <div className="overflow-hidden">
-              <p className="reveal-word font-display text-2xl font-bold tracking-[0.06em] text-white uppercase sm:text-4xl lg:text-5xl">
+              <p className="reveal-word font-display text-xl font-bold tracking-[0.06em] text-white uppercase sm:text-4xl lg:text-5xl">
                 CELESTIAL TELEMETRY
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex min-w-[220px] flex-1 items-center gap-4">
-                <AstroidEmblem className="h-7 w-7 shrink-0 text-white" />
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+              <div className="flex min-w-[120px] flex-1 items-center gap-3 sm:min-w-[220px] sm:gap-4">
+                <AstroidEmblem className="h-6 w-6 shrink-0 text-white sm:h-7 sm:w-7" />
                 <div className="iridescent-hairline flex-1" />
               </div>
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
                 <div className="overflow-hidden">
                   <span
-                    className="reveal-word font-display iridescent-text-gradient text-2xl font-extrabold tracking-[0.08em] uppercase sm:text-4xl lg:text-5xl"
+                    className="reveal-word font-display iridescent-text-gradient text-xl font-extrabold tracking-[0.08em] uppercase sm:text-4xl lg:text-5xl"
                     style={{ animationDelay: '120ms' }}
                   >
                     DECODED
@@ -637,13 +640,13 @@ export default function App() {
 
       {/* Toast Notice */}
       {savedNotice && (
-        <div className="fixed right-6 bottom-6 z-50 rounded-lg border border-cyan-400/50 bg-black/95 px-4 py-2.5 font-data text-xs font-medium text-[#67E8F9] shadow-2xl">
+        <div className="fixed right-3 bottom-3 left-3 z-50 rounded-lg border border-cyan-400/50 bg-black/95 px-4 py-2.5 text-center font-data text-xs font-medium text-[#67E8F9] shadow-2xl sm:right-6 sm:bottom-6 sm:left-auto sm:text-left">
           {savedNotice}
         </div>
       )}
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto mt-6 max-w-7xl px-4 sm:px-6">
+      <main className="relative z-10 mx-auto mt-5 max-w-7xl px-3 sm:mt-6 sm:px-6">
         {oracleError && (
           <div
             role="alert"
@@ -664,13 +667,13 @@ export default function App() {
         {activeTab === 'observatory' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Column: Birth Form + Wheel */}
-            <section className="space-y-6 lg:col-span-5">
-              <div className="celestial-glass rounded-xl p-5">
+            <section className="min-w-0 space-y-6 lg:col-span-5">
+              <div className="celestial-glass rounded-xl p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
                   <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                     Birth Coordinates
                   </h2>
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <select
                       aria-label="Saved birth profiles"
                       value={birthInput.id ?? ''}
@@ -678,7 +681,7 @@ export default function App() {
                         const found = profiles.find((p) => p.id === e.target.value);
                         if (found) setBirthInput(found);
                       }}
-                      className="min-h-[36px] rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                      className="min-h-[36px] max-w-[190px] min-w-0 rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                     >
                       {profiles.map((p) => (
                         <option key={p.id ?? p.name} value={p.id}>
@@ -765,7 +768,7 @@ export default function App() {
                       }
                     />
                   </div>
-                  <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                  <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-3">
                     <div>
                       <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="birth-lat">
                         Latitude (°N)
@@ -821,7 +824,7 @@ export default function App() {
                       />
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="node-type">
                       Rahu / Ketu Node Calculation
                     </label>
@@ -840,11 +843,11 @@ export default function App() {
                       <option value="true">True Node (Oscillating)</option>
                     </select>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="ayanamsa-type">
                       Sidereal Ayanamsa &amp; Moon Precision
                     </label>
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex flex-wrap gap-2 sm:flex-nowrap">
                       <select
                         id="ayanamsa-type"
                         value={birthInput.ayanamsaType ?? 'lahiri'}
@@ -854,7 +857,7 @@ export default function App() {
                             ayanamsaType: e.target.value as 'lahiri' | 'kp' | 'raman',
                           })
                         }
-                        className="min-h-[40px] flex-1 rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       >
                         <option value="lahiri">True Lahiri (Chitra)</option>
                         <option value="kp">KP (Krishnamurti)</option>
@@ -869,7 +872,7 @@ export default function App() {
                           })
                         }
                         title="Toggle Topocentric Moon parallax correction"
-                        className={`min-h-[40px] cursor-pointer rounded-lg border px-2.5 font-data text-[11px] transition-colors ${
+                        className={`min-h-[40px] shrink-0 cursor-pointer rounded-lg border px-2.5 font-data text-[11px] transition-colors ${
                           birthInput.topocentricMoon
                             ? 'border-cyan-400/60 bg-cyan-500/20 text-[#67E8F9]'
                             : 'border-white/20 bg-black text-[#9BA3B8] hover:text-white'
@@ -1024,7 +1027,7 @@ export default function App() {
             </section>
 
             {/* Right Column: Big Three, Ephemeris, Transits, AI Reading */}
-            <section className="space-y-6 lg:col-span-7">
+            <section className="min-w-0 space-y-6 lg:col-span-7">
               {/* Big Three Summary */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div className="celestial-glass-gold rounded-xl p-4">
@@ -1728,7 +1731,7 @@ export default function App() {
         {activeTab === 'synthesis' && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left Context Column */}
-            <section className="space-y-5 lg:col-span-5">
+            <section className="min-w-0 space-y-5 lg:col-span-5">
               <div className="celestial-glass rounded-xl p-5">
                 <h2 className="font-display text-lg font-semibold tracking-wider text-white uppercase">
                   Synthesis Context
@@ -1834,7 +1837,7 @@ export default function App() {
             </section>
 
             {/* Right Synthesis Reading + Interactive Follow-up Chat */}
-            <section className="space-y-5 lg:col-span-7">
+            <section className="min-w-0 space-y-5 lg:col-span-7">
               <div className="celestial-glass-gold rounded-xl p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
                   <div>
@@ -2087,7 +2090,7 @@ export default function App() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="celestial-glass-gold w-full max-w-md rounded-xl p-6">
+          <div className="celestial-glass-gold max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl p-5 sm:p-6">
             <div className="flex items-start justify-between border-b border-white/15 pb-3">
               <div>
                 <p className="font-data text-[10px] font-medium text-[#67E8F9] uppercase">

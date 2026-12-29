@@ -84,8 +84,8 @@ export function TarotDeckFan({
         </button>
       </div>
 
-      {/* Curved Arc Fan */}
-      <div className="mt-6 flex min-h-[170px] flex-wrap items-center justify-center gap-1.5 py-2 sm:flex-nowrap sm:-space-x-6">
+      {/* Curved Arc Fan — swipeable horizontal strip on mobile, fanned arc on larger screens */}
+      <div className="no-scrollbar mt-5 flex min-h-[145px] items-center justify-start gap-2 overflow-x-auto px-2 pb-4 sm:mt-6 sm:min-h-[170px] sm:justify-center sm:gap-1.5 sm:overflow-visible sm:py-2 sm:-space-x-6">
         {shuffledDeck.map((_, idx) => {
           const isPicked = pickedIndices.includes(idx);
           const mid = (shuffledDeck.length - 1) / 2;
@@ -102,7 +102,7 @@ export function TarotDeckFan({
                 transform: `rotate(${tiltDeg}deg) translateY(${arcY}px)`,
               }}
               aria-label={`Select mystery card ${idx + 1} from deck`}
-              className={`group flex h-28 w-16 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border transition-all duration-200 ${
+              className={`group flex h-24 w-14 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border transition-all duration-200 sm:h-28 sm:w-16 ${
                 isPicked
                   ? '-translate-y-4 border-cyan-400 bg-cyan-500/20 opacity-30'
                   : 'border-white/25 bg-black/95 hover:-translate-y-3 hover:border-[#67E8F9] hover:shadow-[0_0_20px_-4px_rgba(34,211,238,0.5)]'
