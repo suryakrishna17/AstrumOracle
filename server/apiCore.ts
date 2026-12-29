@@ -20,7 +20,15 @@ export interface ApiResult {
   body: unknown;
 }
 
-const VALID_MODES = new Set(['natal', 'tarot', 'synthesis', 'milan', 'daily', 'monthly']);
+const VALID_MODES = new Set([
+  'natal',
+  'tarot',
+  'synthesis',
+  'milan',
+  'daily',
+  'monthly',
+  'numerology',
+]);
 const VALID_TRADITIONS = new Set(['western', 'vedic']);
 
 export function isValidBirthInput(input: BirthInput): string | null {

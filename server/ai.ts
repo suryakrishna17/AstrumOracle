@@ -4,6 +4,7 @@ import type {
   OracleReadingRequest,
   OracleReadingResponse,
 } from '../shared/types.js';
+import { calculateNumerologyProfile } from '../shared/numerologyEngine.js';
 import {
   findAstroTarotResonances,
   generateLocalOracleReading,
@@ -178,6 +179,24 @@ function buildUserPrompt(req: OracleReadingRequest, resonances: string[]): strin
     );
   }
 
+  if (req.mode === 'numerology' && req.chart) {
+    const num = calculateNumerologyProfile(req.chart.input);
+    const activePlanes = num.planes.filter((p) => p.complete).map((p) => p.name);
+    const missing = num.missingNumbers.map((m) => m.digit).join(', ') || 'None';
+    parts.push(
+      [
+        `--- VEDIC (CHALDEAN & LO SHU) + PYTHAGOREAN NUMEROLOGY PROFILE ---`,
+        `Driver / Mulank: ${num.driverNumber} (${num.driverRuler})`,
+        `Life Path / Bhagyank: ${num.lifePathNumber} (Root ${num.lifePathRoot}, ${num.lifePathRuler})`,
+        `Chaldean Name Number ("${num.nameAnalysis.rawName}"): ${num.nameAnalysis.chaldeanCompound}/${num.nameAnalysis.chaldeanRoot} (${num.nameAnalysis.harmonyVerdict})`,
+        `Pythagorean Expression: ${num.nameAnalysis.pythagoreanExpression} | Soul Urge: ${num.nameAnalysis.soulUrge} | Personality: ${num.nameAnalysis.personality}`,
+        `Active Lo Shu Planes: ${activePlanes.join(', ') || 'Balanced spread'} | Missing Lo Shu Digits: ${missing}`,
+        `Timing Cycle: Personal Year ${num.personalYear}, Personal Month ${num.personalMonth}, Personal Day ${num.personalDay}`,
+        `Friendly Numbers: ${num.compatibility.friendly.join(', ')} | Avoid Numbers: ${num.compatibility.avoid.join(', ') || 'None'}`,
+      ].join('\n'),
+    );
+  }
+
   if (req.mode === 'natal') {
     parts.push(
       'Provide a deeply insightful natal & current-transit reading covering Core Triad, Psychological/Karmic Strengths, Growth Edge, and Near-Term Timing.',
@@ -201,6 +220,10 @@ function buildUserPrompt(req: OracleReadingRequest, resonances: string[]): strin
   } else if (req.mode === 'monthly') {
     parts.push(
       'Do NOT just list technical Dasha dates or transit orbs. Translate each Pratyantardasha shift and each dated transit peak (citing exact YYYY-MM-DD dates) into concrete descriptions of real-world events, turning points, opportunities, and challenges likely to unfold across the next 30 days—organized into: 1) Overall Story of the Month, 2) Dated Turning Points & Likely Events, 3) Career & Finances, 4) Relationships & Personal Energy, and 5) Monthly Strategy.',
+    );
+  } else if (req.mode === 'numerology') {
+    parts.push(
+      'Synthesize the person’s Driver (Mulank), Life Path (Bhagyank), Chaldean Name compatibility, Lo Shu grid planes/missing digits, and current Personal Year/Month/Day into plain-English guidance covering: 1) Core Personality & Strengths, 2) Career, Job & Business Direction, 3) Love, Marriage & Relationships, 4) Education, Finances & Name Alignment, and 5) This Year’s Practical Action Plan.',
     );
   }
 

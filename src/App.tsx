@@ -5,6 +5,7 @@ import {
   Download,
   Eye,
   FileText,
+  Hash,
   Layers,
   MessageSquare,
   Plus,
@@ -45,6 +46,7 @@ import { AstroidEmblem, IridescentSplitCta } from './components/IridescentCta';
 import { LocationSearchField } from './components/LocationSearchField';
 import { MarkdownRenderer } from './components/MarkdownRenderer';
 import { NatalWheelSvg } from './components/NatalWheelSvg';
+import { NumerologyTab } from './components/NumerologyTab';
 import { TarotCardView } from './components/TarotCardView';
 import { TarotDeckFan } from './components/TarotDeckFan';
 import { VedicJyotishTab } from './components/VedicJyotishTab';
@@ -63,7 +65,7 @@ import {
   saveProfiles,
 } from './utils/storage';
 
-type TabId = 'observatory' | 'jyotish' | 'tarot' | 'synthesis' | 'journal';
+type TabId = 'observatory' | 'jyotish' | 'numerology' | 'tarot' | 'synthesis' | 'journal';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('observatory');
@@ -415,7 +417,7 @@ export default function App() {
   }
 
   function handleSaveReadingToJournal(
-    mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly',
+    mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology',
     response: OracleReadingResponse,
     customTitle?: string,
   ) {
@@ -504,6 +506,7 @@ export default function App() {
               [
                 { id: 'observatory', label: 'Natal Chart', icon: Compass },
                 { id: 'jyotish', label: 'Vedic Jyotish', icon: SunMoon },
+                { id: 'numerology', label: 'Numerology', icon: Hash },
                 { id: 'tarot', label: 'Tarot Sanctum', icon: Layers },
                 { id: 'synthesis', label: 'AI Synthesis', icon: Sparkles },
                 { id: 'journal', label: `Journal (${journal.length})`, icon: BookOpen },
@@ -1467,6 +1470,15 @@ export default function App() {
           <VedicJyotishTab
             chart={chart}
             profiles={profiles}
+            onCallOracle={callOracleApi}
+            onSaveToJournal={handleSaveReadingToJournal}
+          />
+        )}
+
+        {/* ==================== TAB 1C: NUMEROLOGY ==================== */}
+        {activeTab === 'numerology' && (
+          <NumerologyTab
+            chart={chart}
             onCallOracle={callOracleApi}
             onSaveToJournal={handleSaveReadingToJournal}
           />

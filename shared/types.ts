@@ -316,7 +316,7 @@ export interface ForecastContext {
 }
 
 export interface OracleReadingRequest {
-  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'chat';
+  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology' | 'chat';
   tradition: AstrologyTradition;
   chart?: NatalChart;
   partnerChart?: NatalChart;
@@ -341,7 +341,7 @@ export interface JournalEntry {
   id: string;
   createdAt: string;
   title: string;
-  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly';
+  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology';
   tradition: AstrologyTradition;
   profileName?: string;
   question?: string;
@@ -350,4 +350,57 @@ export interface JournalEntry {
   reading: string;
   engine: string;
   notes?: string;
+}
+
+export interface LoShuPlane {
+  name: string;
+  digits: [number, number, number];
+  complete: boolean;
+  meaning: string;
+}
+
+export interface NumerologyNameAnalysis {
+  rawName: string;
+  chaldeanCompound: number;
+  chaldeanRoot: number;
+  pythagoreanExpression: number;
+  pythagoreanRoot: number;
+  soulUrge: number;
+  personality: number;
+  harmonyVerdict: 'Strong Harmony' | 'Neutral' | 'Needs Adjustment';
+  harmonyNote: string;
+}
+
+export interface NumerologyProfile {
+  name: string;
+  date: string;
+  driverNumber: number; // Mulank (1-9)
+  lifePathNumber: number; // Bhagyank (can be 11/22/33 or 1-9)
+  lifePathRoot: number; // 1-9 reduced
+  driverRuler: string;
+  lifePathRuler: string;
+  driverTrait: string;
+  lifePathStory: string;
+  nameAnalysis: NumerologyNameAnalysis;
+  loShuCounts: Record<number, number>;
+  missingNumbers: Array<{ digit: number; impact: string; practicalRemedy: string }>;
+  planes: LoShuPlane[];
+  personalYear: number;
+  personalMonth: number;
+  personalDay: number;
+  personalYearSummary: string;
+  monthByMonth: Array<{ monthLabel: string; number: number; theme: string }>;
+  lifeGuidance: {
+    careerAndJob: string;
+    loveAndRelationships: string;
+    educationAndSkills: string;
+    moneyAndDecisions: string;
+  };
+  compatibility: {
+    friendly: number[];
+    neutral: number[];
+    avoid: number[];
+    luckyColors: string[];
+    luckyDays: string[];
+  };
 }
