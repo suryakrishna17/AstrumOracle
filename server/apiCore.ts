@@ -28,6 +28,7 @@ const VALID_MODES = new Set([
   'daily',
   'monthly',
   'numerology',
+  'chat',
 ]);
 const VALID_TRADITIONS = new Set(['western', 'vedic']);
 

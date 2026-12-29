@@ -27,7 +27,9 @@ import {
   calculateShadbala,
   calculateVarshaphal,
   calculateVimshottariDasha,
+  calculateYoginiDasha,
   detectVedicYogas,
+  getSookshmaDashasForPratyantardasha,
   getTimeTestingCheckpoints,
 } from '../shared/vedicEngine.ts';
 import { runOracleReading } from '../server/ai.ts';
@@ -310,5 +312,33 @@ describe('Vedic Jyotish Engine', () => {
     assert.equal(milan.mangalDoshaA.rawDosha, true);
     assert.equal(milan.mangalDoshaA.cancelled, true);
     assert.equal(milan.mangalDoshaA.hasDosha, false);
+
+    // D4, D7, D12 divisional charts + 4th-level Sookshma Dasha + 36-year Yogini Dasha
+    const d4 = calculateDivisionalChart(chartA, 'D4');
+    const d7 = calculateDivisionalChart(chartA, 'D7');
+    const d12 = calculateDivisionalChart(chartA, 'D12');
+    assert.equal(d4.placements.length, chartA.planets.length);
+    assert.equal(d7.placements.length, chartA.planets.length);
+    assert.equal(d12.placements.length, chartA.planets.length);
+
+    const vDash = calculateVimshottariDasha(chartA);
+    const sookshma = getSookshmaDashasForPratyantardasha(vDash.currentPratyantardasha);
+    assert.equal(sookshma.length, 9);
+
+    const yogini = calculateYoginiDasha(chartA, new Date('2026-12-29T00:00:00Z'));
+    assert.equal(yogini.sequence.length, 24);
+    assert.ok(yogini.currentYogini.yogini.length > 0);
+  });
+
+  it('handles direct chart-aware chat Q&A requests cleanly', async () => {
+    const res = await runOracleReading({
+      mode: 'chat',
+      tradition: 'vedic',
+      chart: chartA,
+      question: 'When will my career improve?',
+      aiConfig: { provider: 'local' },
+    });
+    assert.equal(res.engine, 'local-celestial');
+    assert.ok(res.content.includes('Career & Job'));
   });
 });

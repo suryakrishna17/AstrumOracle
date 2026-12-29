@@ -459,9 +459,40 @@ export function generateLocalOracleReading(req: OracleReadingRequest): {
     return { content: lines.join('\n'), resonances };
   }
 
-  // chat fallback
+  // chat fallback — intelligent topic-aware local chart + Dasha + Numerology response
+  if (chart) {
+    const q = (question ?? '').toLowerCase();
+    const dasha = calculateVimshottariDasha(chart);
+    const num = calculateNumerologyProfile(chart.input);
+    const mdTheme = PLANET_EVENT_THEMES[dasha.currentMahadasha.lord] ?? 'steady development';
+    const adTheme = PLANET_EVENT_THEMES[dasha.currentAntardasha.lord] ?? 'practical momentum';
+
+    if (/(career|job|work|promotion|business|switch)/.test(q)) {
+      const d10 = calculateDivisionalChart(chart, 'D10');
+      const tenthPlanets = chart.planets.filter((p) => p.houseVedic === 10).map((p) => p.planet);
+      return {
+        content: `### Career & Job Outlook for ${chart.input.name}\n\n- **Active Career Timing:** You are in **${dasha.currentMahadasha.lord} / ${dasha.currentAntardasha.lord} Dasha** (${dasha.currentAntardasha.startDate} → ${dasha.currentAntardasha.endDate}), blending ${mdTheme} with ${adTheme}.\n- **Dashamsa (D10) Rising:** **${d10.ascendantSignName}**${tenthPlanets.length > 0 ? `, backed natally by **${tenthPlanets.join(', ')}** in House 10` : ''}.\n- **Numerology Guidance:** ${num.lifeGuidance.careerAndJob}\n- **Personal Year ${num.personalYear} Strategy:** Focus on completing one standout deliverable or role transition cleanly during peak transit dates rather than forcing rushed changes.`,
+        resonances,
+      };
+    }
+
+    if (/(love|marriage|relationship|partner|dating)/.test(q)) {
+      const d9 = calculateDivisionalChart(chart, 'D9');
+      const venus = chart.planets.find((p) => p.planet === 'Venus')!;
+      return {
+        content: `### Love & Marriage Outlook for ${chart.input.name}\n\n- **Navamsa (D9) & Venus:** **${d9.ascendantSignName}** rises in your D9 marriage chart, with **Venus in ${venus.siderealSign} (House ${venus.houseVedic})**.\n- **Active Dasha Influence:** **${dasha.currentMahadasha.lord} → ${dasha.currentAntardasha.lord} → ${dasha.currentPratyantardasha.lord}** (${dasha.currentPratyantardasha.startDate} → ${dasha.currentPratyantardasha.endDate}).\n- **Numerology Fit:** ${num.lifeGuidance.loveAndRelationships}`,
+        resonances,
+      };
+    }
+
+    return {
+      content: `### Answer for ${chart.input.name}\n\n- **Current Chapter:** **${dasha.currentMahadasha.lord} / ${dasha.currentAntardasha.lord} / ${dasha.currentPratyantardasha.lord}** Dasha (${dasha.currentPratyantardasha.startDate} → ${dasha.currentPratyantardasha.endDate}) combining ${mdTheme} and ${adTheme}.\n- **Numerology Cycle:** Personal Year **${num.personalYear}** (Driver ${num.driverNumber} / Life Path ${num.lifePathNumber}).\n- **Practical Takeaway:** ${num.personalYearSummary}`,
+      resonances,
+    };
+  }
+
   lines.push(
-    `Based on your active ${tradition} context${chart ? ` (${chart.input.name})` : ''}${cards.length ? ` and ${cards.length} drawn card(s)` : ''}: focus on aligning your next concrete step with the clearest signal in your spread. Connect a Gemini or OpenAI-compatible model in AI Settings for open-ended conversational dialogue.`,
+    `Based on your active ${tradition} context${cards.length ? ` and ${cards.length} drawn card(s)` : ''}: focus on aligning your next concrete step with the clearest signal in your spread. Connect a Gemini, Groq, or OpenAI-compatible model in AI Settings for deeper conversational dialogue.`,
   );
   return { content: lines.join('\n'), resonances };
 }

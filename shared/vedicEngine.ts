@@ -41,6 +41,8 @@ import type {
   VarshaphalResult,
   VedicYoga,
   VimshottariSummary,
+  YoginiDashaPeriod,
+  YoginiSummary,
 } from './types.js';
 
 const DASHA_SEQUENCE: Array<{ lord: string; years: number }> = [
@@ -62,28 +64,28 @@ function toYmd(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
-export function getAntardashasForMahadasha(
-  mahadasha: DashaPeriod,
-  targetMs: number = Date.now(),
+function buildSubDashaPeriods(
+  parent: DashaPeriod,
+  targetMs: number,
+  decimals: number,
 ): DashaPeriod[] {
-  const startIdx = DASHA_SEQUENCE.findIndex((d) => d.lord === mahadasha.lord);
-  const startMs = new Date(`${mahadasha.startDate}T00:00:00Z`).getTime();
-  const totalMahaMs =
-    new Date(`${mahadasha.endDate}T00:00:00Z`).getTime() - startMs;
+  const startIdx = DASHA_SEQUENCE.findIndex((d) => d.lord === parent.lord);
+  const startMs = new Date(`${parent.startDate}T00:00:00Z`).getTime();
+  const totalMs = new Date(`${parent.endDate}T00:00:00Z`).getTime() - startMs;
 
   let cursor = startMs;
   const result: DashaPeriod[] = [];
 
   for (let i = 0; i < 9; i++) {
     const seq = DASHA_SEQUENCE[(startIdx + i) % 9];
-    const subYears = (mahadasha.years * seq.years) / 120;
-    const subMs = totalMahaMs * (seq.years / 120);
+    const subYears = (parent.years * seq.years) / 120;
+    const subMs = totalMs * (seq.years / 120);
     const end = cursor + subMs;
     result.push({
       lord: seq.lord,
       startDate: toYmd(cursor),
       endDate: toYmd(end),
-      years: Number(subYears.toFixed(2)),
+      years: Number(subYears.toFixed(decimals)),
       isCurrent: targetMs >= cursor && targetMs < end,
     });
     cursor = end;
@@ -92,34 +94,75 @@ export function getAntardashasForMahadasha(
   return result;
 }
 
+export function getAntardashasForMahadasha(
+  mahadasha: DashaPeriod,
+  targetMs: number = Date.now(),
+): DashaPeriod[] {
+  return buildSubDashaPeriods(mahadasha, targetMs, 2);
+}
+
 export function getPratyantardashasForAntardasha(
   antardasha: DashaPeriod,
   targetMs: number = Date.now(),
 ): DashaPeriod[] {
-  const startIdx = DASHA_SEQUENCE.findIndex((d) => d.lord === antardasha.lord);
-  const startMs = new Date(`${antardasha.startDate}T00:00:00Z`).getTime();
-  const totalAdMs =
-    new Date(`${antardasha.endDate}T00:00:00Z`).getTime() - startMs;
+  return buildSubDashaPeriods(antardasha, targetMs, 3);
+}
 
-  let cursor = startMs;
-  const result: DashaPeriod[] = [];
+export function getSookshmaDashasForPratyantardasha(
+  pratyantardasha: DashaPeriod,
+  targetMs: number = Date.now(),
+): DashaPeriod[] {
+  return buildSubDashaPeriods(pratyantardasha, targetMs, 4);
+}
 
-  for (let i = 0; i < 9; i++) {
-    const seq = DASHA_SEQUENCE[(startIdx + i) % 9];
-    const subYears = (antardasha.years * seq.years) / 120;
-    const subMs = totalAdMs * (seq.years / 120);
-    const end = cursor + subMs;
-    result.push({
-      lord: seq.lord,
+const YOGINI_SEQUENCE: Array<{ yogini: string; lord: string; years: number; theme: string }> = [
+  { yogini: 'Mangala', lord: 'Moon', years: 1, theme: 'Fresh emotional harmony, home peace, and gentle momentum.' },
+  { yogini: 'Pingala', lord: 'Sun', years: 2, theme: 'Higher energy, ambition, leadership tests, and visibility.' },
+  { yogini: 'Dhanya', lord: 'Jupiter', years: 3, theme: 'Prosperity, mentorship, auspicious growth, and learning wins.' },
+  { yogini: 'Bhramari', lord: 'Mars', years: 4, theme: 'Restless travel, bold pivots, and high drive needing steady pacing.' },
+  { yogini: 'Bhadrika', lord: 'Mercury', years: 5, theme: 'Career growth, sharp communication, networking, and steady gains.' },
+  { yogini: 'Ulka', lord: 'Saturn', years: 6, theme: 'Hard work, structural responsibilities, and careful obstacle clearing.' },
+  { yogini: 'Siddha', lord: 'Venus', years: 7, theme: 'Success, creative ease, relationship warmth, and goal fulfillment.' },
+  { yogini: 'Sankata', lord: 'Rahu', years: 8, theme: 'Major breakthroughs or sudden changes demanding grounded choices.' },
+];
+
+/**
+ * Computes the 36-year classical BPHS Yogini Dasha cycle from the Moon's Nakshatra.
+ */
+export function calculateYoginiDasha(
+  chart: NatalChart,
+  targetDate: Date = new Date(),
+): YoginiSummary {
+  const moon = chart.planets.find((p) => p.planet === 'Moon')!;
+  const nakSize = 360 / 27;
+  const nakIdx = Math.min(26, Math.floor(moon.siderealLongitude / nakSize));
+  const remainingFraction = 1 - (moon.siderealLongitude - nakIdx * nakSize) / nakSize;
+
+  const startIdx = (nakIdx + 3) % 8;
+  const birthMs = new Date(chart.utcIso).getTime();
+  const targetMs = targetDate.getTime();
+
+  let cursor = birthMs;
+  const sequence: YoginiDashaPeriod[] = [];
+  // Generate 3 cycles (108 years) covering full lifespan
+  for (let i = 0; i < 24; i++) {
+    const item = YOGINI_SEQUENCE[(startIdx + i) % 8];
+    const years = i === 0 ? item.years * remainingFraction : item.years;
+    const end = cursor + years * MS_PER_YEAR;
+    sequence.push({
+      yogini: item.yogini,
+      lord: item.lord,
       startDate: toYmd(cursor),
       endDate: toYmd(end),
-      years: Number(subYears.toFixed(3)),
+      years: Number(years.toFixed(2)),
       isCurrent: targetMs >= cursor && targetMs < end,
+      theme: item.theme,
     });
     cursor = end;
   }
 
-  return result;
+  const currentYogini = sequence.find((y) => y.isCurrent) ?? sequence[0];
+  return { currentYogini, sequence };
 }
 
 /**
@@ -204,33 +247,41 @@ export function calculateVimshottariDasha(
   };
 }
 
-function getDivisionalSignIndex(sidLon: number, division: 'D1' | 'D9' | 'D10'): number {
+function getDivisionalSignIndex(
+  sidLon: number,
+  division: 'D1' | 'D4' | 'D7' | 'D9' | 'D10' | 'D12',
+): number {
   const lon = normalizeDeg(sidLon);
   const rashiIdx = Math.floor(lon / 30) % 12;
   const degInSign = lon % 30;
+  const isOdd = rashiIdx % 2 === 0;
 
   if (division === 'D1') return rashiIdx;
-  if (division === 'D9') {
-    // Navamsa: continuous 3°20' segments around the zodiac starting from Aries at 0° Aries
-    return Math.floor(lon / (30 / 9)) % 12;
+  if (division === 'D4') return (rashiIdx + Math.floor(degInSign / 7.5) * 3) % 12;
+  if (division === 'D7') {
+    return ((isOdd ? rashiIdx : (rashiIdx + 6) % 12) + Math.floor(degInSign / (30 / 7))) % 12;
   }
+  if (division === 'D9') return Math.floor(lon / (30 / 9)) % 12;
+  if (division === 'D12') return (rashiIdx + Math.floor(degInSign / 2.5)) % 12;
 
   // Dashamsa (D10): each sign split into ten 3° parts.
-  // Odd signs (0=Aries, 2=Gemini...) start counting from same sign;
-  // Even signs (1=Taurus, 3=Cancer...) start counting from 9th sign from it (+8).
+  // Odd signs start from same sign; Even signs start from 9th sign (+8).
   const part = Math.min(9, Math.floor(degInSign / 3));
-  const startSign = rashiIdx % 2 === 0 ? rashiIdx : (rashiIdx + 8) % 12;
+  const startSign = isOdd ? rashiIdx : (rashiIdx + 8) % 12;
   return (startSign + part) % 12;
 }
 
 export function calculateDivisionalChart(
   chart: NatalChart,
-  division: 'D1' | 'D9' | 'D10',
+  division: 'D1' | 'D4' | 'D7' | 'D9' | 'D10' | 'D12',
 ): DivisionalChart {
-  const labels: Record<'D1' | 'D9' | 'D10', string> = {
+  const labels: Record<'D1' | 'D4' | 'D7' | 'D9' | 'D10' | 'D12', string> = {
     D1: 'Rashi (D1 — Body & Life)',
+    D4: 'Chaturthamsha (D4 — Property, Assets & Home)',
+    D7: 'Saptamsha (D7 — Creativity, Joy & Children)',
     D9: 'Navamsa (D9 — Dharma & Partnership)',
     D10: 'Dashamsa (D10 — Career & Karma)',
+    D12: 'Dwadashamsha (D12 — Parents & Heritage)',
   };
 
   const ascSignIndex = getDivisionalSignIndex(chart.ascendantSidereal, division);

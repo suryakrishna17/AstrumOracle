@@ -275,11 +275,22 @@ export function deduceDivisionalStory(
     const moon = chart.planets.find((p) => p.planet === 'Moon')!;
     return `Your main birth chart (D1) shows the overall blueprint of your life. With ${divChart.ascendantSignName} rising, you operate in a ${ascTrait.style} way, while your Moon in House ${moon.houseVedic} (${HOUSE_PLAIN_NAMES[moon.houseVedic].toLowerCase()}) drives your emotional priorities.`;
   }
+  if (divChart.division === 'D4') {
+    const mars = divChart.placements.find((p) => p.planet === 'Mars');
+    return `Chaturthamsha (D4) shows fixed assets, real estate, residence, and inner contentment. With ${divChart.ascendantSignName} rising in D4 and Mars in House ${mars?.house ?? 1}, property and long-term comfort grow steadily through ${ascTrait.strength}.`;
+  }
+  if (divChart.division === 'D7') {
+    const jupiter = divChart.placements.find((p) => p.planet === 'Jupiter');
+    return `Saptamsha (D7) reflects creative legacy, romance, and children. With ${divChart.ascendantSignName} rising and Jupiter in House ${jupiter?.house ?? 1} (${HOUSE_PLAIN_NAMES[jupiter?.house ?? 1].toLowerCase()}), creative joy and family lineage flourish via ${ascTrait.strength}.`;
+  }
   if (divChart.division === 'D9') {
     return `Navamsa (D9) reveals your deeper inner strength, spiritual alignment, and marriage/partnership dynamics. With ${divChart.ascendantSignName} rising in D9 and Venus in House ${venus?.house ?? 1} (${HOUSE_PLAIN_NAMES[venus?.house ?? 1].toLowerCase()}), lasting relationships flourish when built on ${ascTrait.strength}.`;
   }
   if (divChart.division === 'D10') {
     return `Dashamsa (D10) zooms in specifically on career, public achievement, and authority. With ${divChart.ascendantSignName} rising in D10, Sun in House ${sun?.house ?? 1}, and Saturn in House ${saturn?.house ?? 1}, professional recognition grows fastest through ${ascTrait.strength} and consistent execution in ${HOUSE_PLAIN_NAMES[sun?.house ?? 1].toLowerCase()}.`;
+  }
+  if (divChart.division === 'D12') {
+    return `Dwadashamsha (D12) illuminates parental blessings, family roots, and inherited strengths. With ${divChart.ascendantSignName} rising in D12, ancestral resilience shows through ${ascTrait.strength}.`;
   }
   return `Your ${divChart.label} maps this year's solar cycle (starting ${extra?.solarReturnLocalIso ?? ''}). With ${divChart.ascendantSignName} rising for the year and Muntha sitting in House ${extra?.munthaHouse ?? 1}, your biggest growth and turning points this year revolve around ${HOUSE_PLAIN_NAMES[extra?.munthaHouse ?? 1].toLowerCase()}.`;
 }

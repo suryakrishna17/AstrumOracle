@@ -179,7 +179,7 @@ function buildUserPrompt(req: OracleReadingRequest, resonances: string[]): strin
     );
   }
 
-  if (req.mode === 'numerology' && req.chart) {
+  if ((req.mode === 'numerology' || req.mode === 'chat') && req.chart) {
     const num = calculateNumerologyProfile(req.chart.input);
     const activePlanes = num.planes.filter((p) => p.complete).map((p) => p.name);
     const missing = num.missingNumbers.map((m) => m.digit).join(', ') || 'None';
@@ -224,6 +224,10 @@ function buildUserPrompt(req: OracleReadingRequest, resonances: string[]): strin
   } else if (req.mode === 'numerology') {
     parts.push(
       'Synthesize the person’s Driver (Mulank), Life Path (Bhagyank), Chaldean Name compatibility, Lo Shu grid planes/missing digits, and current Personal Year/Month/Day into plain-English guidance covering: 1) Core Personality & Strengths, 2) Career, Job & Business Direction, 3) Love, Marriage & Relationships, 4) Education, Finances & Name Alignment, and 5) This Year’s Practical Action Plan.',
+    );
+  } else if (req.mode === 'chat') {
+    parts.push(
+      'Answer the user’s direct question concisely and specifically in plain English using their chart placements, active Dashas (exact dates), Navamsa D9 / Dashamsa D10, upcoming 90-day transit peaks, and Numerology cycles (and drawn Tarot cards if present). Lead with a clear direct answer before supporting details and concrete timing.',
     );
   }
 

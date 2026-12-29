@@ -196,6 +196,21 @@ export interface VimshottariSummary {
   currentPratyantardashas: DashaPeriod[];
 }
 
+export interface YoginiDashaPeriod {
+  yogini: string;
+  lord: string;
+  startDate: string;
+  endDate: string;
+  years: number;
+  isCurrent: boolean;
+  theme: string;
+}
+
+export interface YoginiSummary {
+  currentYogini: YoginiDashaPeriod;
+  sequence: YoginiDashaPeriod[];
+}
+
 export interface DivisionalPlacement {
   planet: string;
   symbol: string;
@@ -207,7 +222,7 @@ export interface DivisionalPlacement {
 }
 
 export interface DivisionalChart {
-  division: 'D1' | 'D9' | 'D10' | 'SR';
+  division: 'D1' | 'D4' | 'D7' | 'D9' | 'D10' | 'D12' | 'SR';
   label: string;
   ascendantSignIndex: number;
   ascendantSignName: string;
@@ -349,7 +364,7 @@ export interface JournalEntry {
   id: string;
   createdAt: string;
   title: string;
-  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology';
+  mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology' | 'chat';
   tradition: AstrologyTradition;
   profileName?: string;
   question?: string;

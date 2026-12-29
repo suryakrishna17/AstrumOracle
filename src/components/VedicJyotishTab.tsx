@@ -28,13 +28,16 @@ import {
   calculateShadbala,
   calculateVarshaphal,
   calculateVimshottariDasha,
+  calculateYoginiDasha,
   detectVedicYogas,
   getAntardashasForMahadasha,
   getPratyantardashasForAntardasha,
+  getSookshmaDashasForPratyantardasha,
   getTimeTestingCheckpoints,
 } from '../../shared/vedicEngine';
 
 const SIGN_ABBR = ['Ar', 'Ta', 'Ge', 'Cn', 'Le', 'Vi', 'Li', 'Sc', 'Sg', 'Cp', 'Aq', 'Pi'];
+import { AskOraclePanel } from './AskOraclePanel';
 import { KundliChartSvg, type KundliStyle } from './KundliChartSvg';
 import { LocationSearchField } from './LocationSearchField';
 import { MarkdownRenderer } from './MarkdownRenderer';
@@ -42,11 +45,13 @@ import { MarkdownRenderer } from './MarkdownRenderer';
 interface Props {
   chart: NatalChart;
   profiles: BirthInput[];
+  proTelemetry?: boolean;
+  onToggleProTelemetry?: (val: boolean) => void;
   onCallOracle: (
     payload: Omit<OracleReadingRequest, 'aiConfig'>,
   ) => Promise<OracleReadingResponse>;
   onSaveToJournal: (
-    mode: 'milan',
+    mode: 'milan' | 'chat',
     response: OracleReadingResponse,
     customTitle?: string,
   ) => void;
@@ -55,11 +60,13 @@ interface Props {
 export function VedicJyotishTab({
   chart,
   profiles,
+  proTelemetry = true,
+  onToggleProTelemetry,
   onCallOracle,
   onSaveToJournal,
 }: Props) {
   const [kundliStyle, setKundliStyle] = useState<KundliStyle>('north');
-  const [division, setDivision] = useState<'D1' | 'D9' | 'D10' | 'SR'>('D1');
+  const [division, setDivision] = useState<'D1' | 'D4' | 'D7' | 'D9' | 'D10' | 'D12' | 'SR'>('D1');
   const [selectedMaha, setSelectedMaha] = useState<DashaPeriod | null>(null);
   const [selectedAntar, setSelectedAntar] = useState<DashaPeriod | null>(null);
   const [selectedPratyantar, setSelectedPratyantar] = useState<DashaPeriod | null>(null);
@@ -111,6 +118,12 @@ export function VedicJyotishTab({
   );
   const activePratyantar =
     selectedPratyantar ?? pratyantardashas.find((p) => p.isCurrent) ?? pratyantardashas[0] ?? null;
+
+  const sookshmadashas = useMemo(
+    () => (activePratyantar ? getSookshmaDashasForPratyantardasha(activePratyantar) : []),
+    [activePratyantar],
+  );
+  const yogini = useMemo(() => calculateYoginiDasha(chart), [chart]);
 
   const dashaPrediction = useMemo(
     () => deduceDashaPrediction(chart, activeMaha, activeAntar, activePratyantar),
@@ -186,7 +199,39 @@ export function VedicJyotishTab({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <div className="space-y-6">
+      {onToggleProTelemetry && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/70 px-4 py-2 text-xs">
+          <span className="font-data text-[11px] text-[#9BA3B8]">
+            JYOTISH VIEW:{' '}
+            <strong className="text-white">
+              {proTelemetry ? 'Full Telemetry + Tables' : 'Simple Plain-English Mode'}
+            </strong>
+          </span>
+          <div className="flex rounded-md border border-white/15 bg-black p-0.5 font-data text-[10px]">
+            <button
+              type="button"
+              onClick={() => onToggleProTelemetry(false)}
+              className={`cursor-pointer rounded px-2.5 py-1 uppercase ${
+                !proTelemetry ? 'bg-white text-black font-semibold' : 'text-[#9BA3B8] hover:text-white'
+              }`}
+            >
+              Simple
+            </button>
+            <button
+              type="button"
+              onClick={() => onToggleProTelemetry(true)}
+              className={`cursor-pointer rounded px-2.5 py-1 uppercase ${
+                proTelemetry ? 'bg-white text-black font-semibold' : 'text-[#9BA3B8] hover:text-white'
+              }`}
+            >
+              Full Telemetry
+            </button>
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left Column: Kundli Chart + Panchang */}
       <section className="space-y-6 lg:col-span-5">
         <div className="celestial-glass rounded-xl p-5">
@@ -216,25 +261,34 @@ export function VedicJyotishTab({
           </div>
 
           {/* Division Selector */}
-          <div className="my-3 grid grid-cols-4 gap-1.5">
-            {(['D1', 'D9', 'D10', 'SR'] as const).map((div) => (
+          <div className="my-3 grid grid-cols-4 gap-1.5 sm:grid-cols-7">
+            {(['D1', 'D4', 'D7', 'D9', 'D10', 'D12', 'SR'] as const).map((div) => (
               <button
                 key={div}
                 type="button"
                 onClick={() => setDivision(div)}
+                title={
+                  div === 'D1'
+                    ? 'Birth Chart'
+                    : div === 'D4'
+                      ? 'Property & Home'
+                      : div === 'D7'
+                        ? 'Creativity & Children'
+                        : div === 'D9'
+                          ? 'Marriage & Dharma'
+                          : div === 'D10'
+                            ? 'Career & Status'
+                            : div === 'D12'
+                              ? 'Parents & Roots'
+                              : 'Annual Solar Return'
+                }
                 className={`min-h-[36px] cursor-pointer rounded-lg text-[11px] font-semibold transition-colors ${
                   division === div
                     ? 'bg-white text-black'
                     : 'border border-white/15 bg-black/70 text-[#CBD2E0] hover:border-cyan-400/50 hover:text-white'
                 }`}
               >
-                {div === 'D1'
-                  ? 'D1 Rashi'
-                  : div === 'D9'
-                    ? 'D9 Navamsa'
-                    : div === 'D10'
-                      ? 'D10 Dashamsa'
-                      : 'Varshaphal'}
+                {div === 'SR' ? 'Varsha' : div}
               </button>
             ))}
           </div>
@@ -461,8 +515,15 @@ export function VedicJyotishTab({
         </div>
       </section>
 
-      {/* Right Column: Vimshottari Dasha + Kundli Milan */}
+      {/* Right Column: Ask Oracle Q&A + Vimshottari Dasha + Kundli Milan */}
       <section className="space-y-6 lg:col-span-7">
+        <AskOraclePanel
+          chart={chart}
+          tradition="vedic"
+          onCallOracle={onCallOracle}
+          onSaveToJournal={onSaveToJournal}
+        />
+
         {/* Vimshottari Dasha */}
         <div className="celestial-glass rounded-xl p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-3">
@@ -643,6 +704,44 @@ export function VedicJyotishTab({
               })}
             </div>
           </div>
+
+          {/* 4th-Level Sookshma Dasha */}
+          {proTelemetry && activePratyantar && sookshmadashas.length > 0 && (
+            <div className="mt-4">
+              <h4 className="font-data text-[11px] font-semibold text-[#F472B6] uppercase">
+                {activeMaha.lord} / {activeAntar.lord} / {activePratyantar.lord} → 4th-Level Sookshma Windows
+              </h4>
+              <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-9">
+                {sookshmadashas.map((s) => (
+                  <div
+                    key={`${s.lord}-${s.startDate}`}
+                    className={`rounded-lg border px-2 py-1 text-center text-[10px] ${
+                      s.isCurrent
+                        ? 'border-pink-400/60 bg-pink-500/20 text-white font-semibold'
+                        : 'border-white/10 bg-black/70 text-[#9BA3B8]'
+                    }`}
+                  >
+                    <p>{s.lord}</p>
+                    <p className="font-data text-[9px] opacity-80">{s.startDate.slice(5)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 36-Year Yogini Dasha Cross-Check */}
+          <div className="mt-4 rounded-lg border border-purple-400/30 bg-purple-500/10 p-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-data text-[10px] font-semibold text-[#C084FC] uppercase">
+                Yogini Dasha Cross-Check (36-Year Cycle)
+              </span>
+              <span className="font-data text-[11px] text-white">
+                {yogini.currentYogini.yogini} ({yogini.currentYogini.lord}) ·{' '}
+                {yogini.currentYogini.startDate} → {yogini.currentYogini.endDate}
+              </span>
+            </div>
+            <p className="mt-1 text-[11px] text-[#CBD2E0]">{yogini.currentYogini.theme}</p>
+          </div>
         </div>
 
         {/* Gochara (Moon Transits), Sade Sati & Classical Yogas */}
@@ -713,57 +812,61 @@ export function VedicJyotishTab({
         <div className="celestial-glass rounded-xl p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
             <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
-              Ashtakavarga Bindus (337 Total)
+              Life-House Support {proTelemetry ? '(Ashtakavarga 337)' : ''}
             </h3>
-            <span className="font-data text-[11px] text-[#9BA3B8]">
-              &ge; 30 strong transit gains · &lt; 25 requires caution
-            </span>
+            {proTelemetry && (
+              <span className="font-data text-[11px] text-[#9BA3B8]">
+                &ge; 30 strong transit gains · &lt; 25 requires caution
+              </span>
+            )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-center font-data text-[11px]">
-              <thead>
-                <tr className="border-b border-white/15 text-[#9BA3B8]">
-                  <th className="py-1.5 pr-2 text-left font-sans">Planet</th>
-                  {ashtakavarga.signs.map((s, idx) => (
-                    <th key={s} className="px-1 py-1.5" title={s}>
-                      {SIGN_ABBR[idx]}
-                    </th>
+          {proTelemetry && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-center font-data text-[11px]">
+                <thead>
+                  <tr className="border-b border-white/15 text-[#9BA3B8]">
+                    <th className="py-1.5 pr-2 text-left font-sans">Planet</th>
+                    {ashtakavarga.signs.map((s, idx) => (
+                      <th key={s} className="px-1 py-1.5" title={s}>
+                        {SIGN_ABBR[idx]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {Object.entries(ashtakavarga.planets).map(([planetName, row]) => (
+                    <tr key={planetName}>
+                      <td className="py-1.5 pr-2 text-left font-sans text-[#CBD2E0]">
+                        {planetName}
+                      </td>
+                      {row.map((val, i) => (
+                        <td key={i} className="px-1 py-1.5 text-[#A3ACBE]">
+                          {val}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/10">
-                {Object.entries(ashtakavarga.planets).map(([planetName, row]) => (
-                  <tr key={planetName}>
-                    <td className="py-1.5 pr-2 text-left font-sans text-[#CBD2E0]">
-                      {planetName}
-                    </td>
-                    {row.map((val, i) => (
-                      <td key={i} className="px-1 py-1.5 text-[#A3ACBE]">
-                        {val}
+                  <tr className="border-t border-cyan-400/40 bg-cyan-500/10 font-semibold">
+                    <td className="py-2 pr-2 text-left font-sans text-[#67E8F9]">Sarva</td>
+                    {ashtakavarga.sarvashtakavarga.map((tot, i) => (
+                      <td
+                        key={i}
+                        className={`px-1 py-2 ${
+                          tot >= 30
+                            ? 'text-cyan-300'
+                            : tot <= 24
+                              ? 'text-pink-400'
+                              : 'text-white'
+                        }`}
+                      >
+                        {tot}
                       </td>
                     ))}
                   </tr>
-                ))}
-                <tr className="border-t border-cyan-400/40 bg-cyan-500/10 font-semibold">
-                  <td className="py-2 pr-2 text-left font-sans text-[#67E8F9]">Sarva</td>
-                  {ashtakavarga.sarvashtakavarga.map((tot, i) => (
-                    <td
-                      key={i}
-                      className={`px-1 py-2 ${
-                        tot >= 30
-                          ? 'text-cyan-300'
-                          : tot <= 24
-                            ? 'text-pink-400'
-                            : 'text-white'
-                      }`}
-                    >
-                      {tot}
-                    </td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                </tbody>
+              </table>
+            </div>
+          )}
           <p className="mt-3 rounded-lg border border-white/15 bg-black/85 p-3 text-xs leading-relaxed text-[#CBD2E0]">
             <strong className="text-[#67E8F9]">What These Numbers Mean: </strong>
             {deduceAshtakavargaStory(chart, ashtakavarga)}
@@ -774,11 +877,13 @@ export function VedicJyotishTab({
         <div className="celestial-glass rounded-xl p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/15 pb-2.5">
             <h3 className="font-display text-base font-semibold tracking-wider text-white uppercase">
-              Shadbala Strength (Rupas)
+              Planetary Strength {proTelemetry ? '(Shadbala Rupas)' : ''}
             </h3>
-            <span className="font-data text-[11px] text-[#9BA3B8]">
-              100%+ exceeds classical Parashari minimum
-            </span>
+            {proTelemetry && (
+              <span className="font-data text-[11px] text-[#9BA3B8]">
+                100%+ exceeds classical Parashari minimum
+              </span>
+            )}
           </div>
           <div className="space-y-2.5">
             {shadbala.map((item) => (
@@ -786,9 +891,11 @@ export function VedicJyotishTab({
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-white">
                     {item.planet}{' '}
-                    <span className="font-data text-[10px] text-[#9BA3B8]">
-                      (S:{item.sthanaBala} D:{item.digBala} K:{item.kalaBala} C:{item.chestaBala})
-                    </span>
+                    {proTelemetry && (
+                      <span className="font-data text-[10px] text-[#9BA3B8]">
+                        (S:{item.sthanaBala} D:{item.digBala} K:{item.kalaBala} C:{item.chestaBala})
+                      </span>
+                    )}
                   </span>
                   <span className="font-data text-[11px]">
                     <strong
@@ -800,9 +907,11 @@ export function VedicJyotishTab({
                             : 'text-pink-300'
                       }
                     >
-                      {item.totalRupas}
+                      {proTelemetry ? item.totalRupas : item.status}
                     </strong>{' '}
-                    <span className="text-[#9BA3B8]">/ {item.requiredRupas} ({item.percentage}%)</span>
+                    <span className="text-[#9BA3B8]">
+                      {proTelemetry ? `/ ${item.requiredRupas} (${item.percentage}%)` : `(${item.percentage}%)`}
+                    </span>
                   </span>
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
@@ -1076,6 +1185,7 @@ export function VedicJyotishTab({
           )}
         </div>
       </section>
+      </div>
     </div>
   );
 }

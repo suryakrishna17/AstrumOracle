@@ -41,6 +41,7 @@ import type {
   SpreadType,
 } from '../shared/types';
 import { AiSettingsModal } from './components/AiSettingsModal';
+import { AskOraclePanel } from './components/AskOraclePanel';
 import { IridescentBackdrop } from './components/IridescentBackdrop';
 import { AstroidEmblem, IridescentSplitCta } from './components/IridescentCta';
 import { LocationSearchField } from './components/LocationSearchField';
@@ -417,7 +418,7 @@ export default function App() {
   }
 
   function handleSaveReadingToJournal(
-    mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology',
+    mode: 'natal' | 'tarot' | 'synthesis' | 'milan' | 'daily' | 'monthly' | 'numerology' | 'chat',
     response: OracleReadingResponse,
     customTitle?: string,
   ) {
@@ -1250,6 +1251,14 @@ export default function App() {
                 )}
               </div>
 
+              {/* Instant Ask Oracle Q&A */}
+              <AskOraclePanel
+                chart={chart}
+                tradition={tradition}
+                onCallOracle={callOracleApi}
+                onSaveToJournal={handleSaveReadingToJournal}
+              />
+
               {/* AI Natal Reading Panel (if generated) */}
               {natalReading && (
                 <div className="celestial-glass-gold rounded-xl p-5">
@@ -1516,6 +1525,8 @@ export default function App() {
           <VedicJyotishTab
             chart={chart}
             profiles={profiles}
+            proTelemetry={proTelemetry}
+            onToggleProTelemetry={setProTelemetry}
             onCallOracle={callOracleApi}
             onSaveToJournal={handleSaveReadingToJournal}
           />
