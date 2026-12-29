@@ -819,7 +819,7 @@ export default function App() {
                       />
                     </div>
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
                     <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="node-type">
                       Rahu / Ketu Node Calculation
                     </label>
@@ -837,6 +837,45 @@ export default function App() {
                       <option value="mean">Mean Node (AstroSage / Vedic Standard)</option>
                       <option value="true">True Node (Oscillating)</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-[#A3ACBE]" htmlFor="ayanamsa-type">
+                      Sidereal Ayanamsa &amp; Moon Precision
+                    </label>
+                    <div className="mt-1 flex gap-2">
+                      <select
+                        id="ayanamsa-type"
+                        value={birthInput.ayanamsaType ?? 'lahiri'}
+                        onChange={(e) =>
+                          setBirthInput({
+                            ...birthInput,
+                            ayanamsaType: e.target.value as 'lahiri' | 'kp' | 'raman',
+                          })
+                        }
+                        className="min-h-[40px] flex-1 rounded-lg border border-white/20 bg-black px-2.5 text-xs text-white focus:border-[#22D3EE] focus:outline-none"
+                      >
+                        <option value="lahiri">True Lahiri (Chitra)</option>
+                        <option value="kp">KP (Krishnamurti)</option>
+                        <option value="raman">B.V. Raman</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setBirthInput({
+                            ...birthInput,
+                            topocentricMoon: !birthInput.topocentricMoon,
+                          })
+                        }
+                        title="Toggle Topocentric Moon parallax correction"
+                        className={`min-h-[40px] cursor-pointer rounded-lg border px-2.5 font-data text-[11px] transition-colors ${
+                          birthInput.topocentricMoon
+                            ? 'border-cyan-400/60 bg-cyan-500/20 text-[#67E8F9]'
+                            : 'border-white/20 bg-black text-[#9BA3B8] hover:text-white'
+                        }`}
+                      >
+                        {birthInput.topocentricMoon ? 'Topo Moon: On' : 'Geo Moon'}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -1352,12 +1391,19 @@ export default function App() {
                                       ? p.housePlacidus
                                       : p.houseWestern
                                     : p.houseVedic;
+                                const chalitShift =
+                                  tradition === 'vedic' && p.houseBhavaChalit !== p.houseVedic;
                                 return (
                                   <span title={HOUSE_PLAIN_NAMES[h]}>
                                     H{h}{' '}
                                     <span className="font-sans text-[10px] text-[#9BA3B8]">
                                       ({HOUSE_PLAIN_NAMES[h].split(',')[0]})
                                     </span>
+                                    {chalitShift && (
+                                      <span className="ml-1 inline-block rounded border border-cyan-400/35 bg-cyan-500/15 px-1 py-0.5 font-data text-[9px] text-[#67E8F9]">
+                                        Chalit H{p.houseBhavaChalit}
+                                      </span>
+                                    )}
                                   </span>
                                 );
                               })()}

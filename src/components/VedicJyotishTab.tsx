@@ -314,17 +314,26 @@ export function VedicJyotishTab({
               <p className="mt-0.5 font-medium text-[#67E8F9]">
                 {panchang.tithiName} (#{panchang.tithiNumber})
               </p>
+              <p className="font-data mt-0.5 text-[10px] text-[#9BA3B8]">
+                Ends {panchang.tithiEndsAt}
+              </p>
             </div>
             <div className="rounded-lg border border-white/10 bg-black/80 p-3">
               <span className="font-data text-[10px] text-[#9BA3B8] uppercase">Nakshatra</span>
               <p className="mt-0.5 font-medium text-[#C084FC]">
                 {panchang.nakshatra} · Pada {panchang.nakshatraPada}
               </p>
+              <p className="font-data mt-0.5 text-[10px] text-[#9BA3B8]">
+                Ends {panchang.nakshatraEndsAt}
+              </p>
             </div>
             <div className="rounded-lg border border-white/10 bg-black/80 p-3">
               <span className="font-data text-[10px] text-[#9BA3B8] uppercase">Yoga &amp; Karana</span>
               <p className="mt-0.5 font-medium text-white">
                 {panchang.yoga} / {panchang.karana}
+              </p>
+              <p className="font-data mt-0.5 text-[10px] text-[#9BA3B8]">
+                Yoga ends {panchang.yogaEndsAt}
               </p>
             </div>
           </div>
@@ -968,12 +977,26 @@ export function VedicJyotishTab({
             <span className="font-medium text-[#67E8F9]">{milan.verdict}</span>
             <span className="text-[#A3ACBE]">
               Mangal Dosha: {chart.input.name} (
-              <strong className={milan.mangalDoshaA.hasDosha ? 'text-pink-400' : 'text-cyan-300'}>
-                {milan.mangalDoshaA.hasDosha ? 'Yes' : 'No'}
+              <strong
+                title={milan.mangalDoshaA.reason}
+                className={milan.mangalDoshaA.hasDosha ? 'text-pink-400' : 'text-cyan-300'}
+              >
+                {milan.mangalDoshaA.hasDosha
+                  ? 'Yes'
+                  : milan.mangalDoshaA.cancelled
+                    ? 'Cancelled'
+                    : 'No'}
               </strong>
               ) · {partnerInput.name} (
-              <strong className={milan.mangalDoshaB.hasDosha ? 'text-pink-400' : 'text-cyan-300'}>
-                {milan.mangalDoshaB.hasDosha ? 'Yes' : 'No'}
+              <strong
+                title={milan.mangalDoshaB.reason}
+                className={milan.mangalDoshaB.hasDosha ? 'text-pink-400' : 'text-cyan-300'}
+              >
+                {milan.mangalDoshaB.hasDosha
+                  ? 'Yes'
+                  : milan.mangalDoshaB.cancelled
+                    ? 'Cancelled'
+                    : 'No'}
               </strong>
               )
             </span>

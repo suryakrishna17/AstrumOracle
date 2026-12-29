@@ -479,10 +479,18 @@ export function deduceMilanMeaning(
 ): string {
   const strong = milan.kootas.filter((k) => k.points >= k.maxPoints * 0.7).map((k) => k.name);
   const low = milan.kootas.filter((k) => k.points === 0).map((k) => `${k.name} (${k.note.toLowerCase()})`);
+  const cancelledNotes = [
+    milan.mangalDoshaA.cancelled ? `${nameA}: ${milan.mangalDoshaA.reason}` : '',
+    milan.mangalDoshaB.cancelled ? `${nameB}: ${milan.mangalDoshaB.reason}` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
   const doshaNote =
     milan.mangalDoshaA.hasDosha === milan.mangalDoshaB.hasDosha
-      ? 'Mars temperament is balanced between both charts.'
-      : `One chart carries Mangal Dosha (${milan.mangalDoshaA.hasDosha ? nameA : nameB}), which mainly highlights differences in conflict style or directness — honest communication bridges this easily.`;
+      ? cancelledNotes
+        ? `Mars temperament is balanced (${cancelledNotes}).`
+        : 'Mars temperament is balanced between both charts.'
+      : `One chart carries active Mangal Dosha (${milan.mangalDoshaA.hasDosha ? nameA : nameB}), which mainly highlights differences in conflict style or directness — honest communication bridges this easily.`;
 
   return `At ${milan.totalPoints}/36 Gunas (${milan.verdict}), ${nameA} and ${nameB} naturally align strongest on ${strong.length > 0 ? strong.join(', ') : 'shared adaptability'}. ${
     low.length > 0 ? `Areas needing conscious care: ${low.join('; ')}. ` : 'No major 0-point Koota friction appears. '

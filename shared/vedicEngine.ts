@@ -14,6 +14,7 @@ import {
   NAKSHATRAS,
   TROPICAL_SIGNS,
   VEDIC_SIGN_NAMES,
+  birthInputToUtcDate,
   calculateAscendantAndMC,
   calculateLahiriAyanamsa,
   calculateUpcomingTransits,
@@ -285,12 +286,69 @@ const YOGA_NAMES = [
 
 const MOVABLE_KARANAS = ['Bava', 'Balava', 'Kaulava', 'Taitila', 'Gara', 'Vanija', 'Vishti (Bhadra)'];
 
+function findPanchangTransitionHm(
+  startDate: Date,
+  stepDeg: number,
+  tzOffsetHours: number,
+  measureAngle: (d: Date) => number,
+): string {
+  const startIdx = Math.floor(normalizeDeg(measureAngle(startDate)) / stepDeg);
+  const startLocalDay = new Date(startDate.getTime() + tzOffsetHours * 3600 * 1000)
+    .toISOString()
+    .slice(0, 10);
+
+  let lo = startDate.getTime();
+  let hi = lo;
+  const hourMs = 3600 * 1000;
+  let found = false;
+
+  for (let h = 1; h <= 42; h++) {
+    const t = startDate.getTime() + h * hourMs;
+    const idx = Math.floor(normalizeDeg(measureAngle(new Date(t))) / stepDeg);
+    if (idx !== startIdx) {
+      hi = t;
+      lo = t - hourMs;
+      found = true;
+      break;
+    }
+  }
+
+  if (!found) return 'Tomorrow';
+
+  for (let iter = 0; iter < 12; iter++) {
+    const mid = (lo + hi) / 2;
+    const idx = Math.floor(normalizeDeg(measureAngle(new Date(mid))) / stepDeg);
+    if (idx === startIdx) lo = mid;
+    else hi = mid;
+  }
+
+  const endLocal = new Date(hi + tzOffsetHours * 3600 * 1000);
+  const endDay = endLocal.toISOString().slice(0, 10);
+  const hm = `${String(endLocal.getUTCHours()).padStart(2, '0')}:${String(endLocal.getUTCMinutes()).padStart(2, '0')}`;
+  return endDay !== startLocalDay ? `Next day ${hm}` : hm;
+}
+
 export function calculatePanchang(
   date: Date = new Date(),
   timezoneOffsetHours: number = 5.5,
 ): PanchangInfo {
   const astroTime = MakeTime(date);
   const ayanamsa = calculateLahiriAyanamsa(astroTime);
+
+  const measureSunMoonDiff = (d: Date) => {
+    const t = MakeTime(d);
+    const ay = calculateLahiriAyanamsa(t);
+    return normalizeDeg(EclipticGeoMoon(t).lon - ay - (SunPosition(t).elon - ay));
+  };
+  const measureMoonSid = (d: Date) => {
+    const t = MakeTime(d);
+    return normalizeDeg(EclipticGeoMoon(t).lon - calculateLahiriAyanamsa(t));
+  };
+  const measureYogaSum = (d: Date) => {
+    const t = MakeTime(d);
+    const ay = calculateLahiriAyanamsa(t);
+    return normalizeDeg(SunPosition(t).elon - ay + (EclipticGeoMoon(t).lon - ay));
+  };
 
   const sunSid = normalizeDeg(SunPosition(astroTime).elon - ayanamsa);
   const moonSid = normalizeDeg(EclipticGeoMoon(astroTime).lon - ayanamsa);
@@ -317,16 +375,21 @@ export function calculatePanchang(
   else if (halfTithi === 59) karana = 'Naga';
   else karana = MOVABLE_KARANAS[(halfTithi - 1) % 7];
 
+  const nakSpan = 360 / 27;
+
   return {
     dateIso: localDate.toISOString().slice(0, 10),
     vara: vara.name,
     varaLord: vara.lord,
     tithiNumber: tithiIndex + 1,
     tithiName: TITHI_NAMES[tithiIndex],
+    tithiEndsAt: findPanchangTransitionHm(date, 12, timezoneOffsetHours, measureSunMoonDiff),
     paksha,
     nakshatra: nak.nakshatra,
     nakshatraPada: nak.pada,
+    nakshatraEndsAt: findPanchangTransitionHm(date, nakSpan, timezoneOffsetHours, measureMoonSid),
     yoga: YOGA_NAMES[yogaIdx],
+    yogaEndsAt: findPanchangTransitionHm(date, nakSpan, timezoneOffsetHours, measureYogaSum),
     karana,
   };
 }
@@ -383,18 +446,63 @@ const PLANET_ENEMIES: Record<string, Set<string>> = {
 
 function checkMangalDosha(chart: NatalChart): {
   hasDosha: boolean;
+  rawDosha: boolean;
+  cancelled: boolean;
   house: number;
   reason: string;
 } {
   const mars = chart.planets.find((p) => p.planet === 'Mars')!;
+  const moon = chart.planets.find((p) => p.planet === 'Moon')!;
+  const jupiter = chart.planets.find((p) => p.planet === 'Jupiter')!;
+
   const doshaHouses = new Set([1, 2, 4, 7, 8, 12]);
-  const hasDosha = doshaHouses.has(mars.houseVedic);
+  const lagnaHouse = mars.houseVedic;
+  const moonHouse = ((mars.siderealSignIndex - moon.siderealSignIndex + 12) % 12) + 1;
+  const rawDosha = doshaHouses.has(lagnaHouse) || doshaHouses.has(moonHouse);
+
+  if (!rawDosha) {
+    return {
+      hasDosha: false,
+      rawDosha: false,
+      cancelled: false,
+      house: lagnaHouse,
+      reason: `Mars in H${lagnaHouse} Lagna / H${moonHouse} Moon (no Mangal Dosha)`,
+    };
+  }
+
+  // Classical Parashari Mangal Dosha Parihara (cancellation rules)
+  const marsSign = mars.siderealSignIndex;
+  const ownOrExalted = marsSign === 0 || marsSign === 7 || marsSign === 9;
+  const signExceptions: Record<number, number[]> = {
+    2: [2, 5], // Gemini, Virgo
+    4: [0, 7], // Aries, Scorpio
+    7: [3, 9], // Cancer, Capricorn
+    8: [8, 11], // Sagittarius, Pisces
+    12: [1, 6], // Taurus, Libra
+  };
+  const houseSignCancelled =
+    Boolean(signExceptions[lagnaHouse]?.includes(marsSign)) ||
+    Boolean(signExceptions[moonHouse]?.includes(marsSign));
+
+  const jupToMarsDist = ((marsSign - jupiter.siderealSignIndex + 12) % 12) + 1;
+  const jupiterAspect =
+    jupToMarsDist === 1 || jupToMarsDist === 5 || jupToMarsDist === 7 || jupToMarsDist === 9;
+
+  const cancellations: string[] = [];
+  if (ownOrExalted) cancellations.push(`${mars.dignity} Mars in ${mars.siderealSign}`);
+  if (houseSignCancelled) cancellations.push(`House-${mars.siderealSign} Parihara`);
+  if (jupiterAspect) cancellations.push('Jupiter aspect/conjunction');
+
+  const cancelled = cancellations.length > 0;
+  const placement = `Mars in H${lagnaHouse} (${mars.siderealSign}) / H${moonHouse} from Moon`;
   return {
-    hasDosha,
-    house: mars.houseVedic,
-    reason: hasDosha
-      ? `Mars in House ${mars.houseVedic} (${mars.siderealSign})`
-      : `Mars in House ${mars.houseVedic} (non-dosha placement)`,
+    hasDosha: !cancelled,
+    rawDosha: true,
+    cancelled,
+    house: lagnaHouse,
+    reason: cancelled
+      ? `${placement} — Cancelled via ${cancellations.join(' & ')}`
+      : placement,
   };
 }
 
@@ -477,10 +585,14 @@ export function calculateAshtakootaMilan(
     ganaPts = 1;
   }
 
-  // 7. Bhakoot (7 pts)
+  // 7. Bhakoot (7 pts) with classical Rashi-lord friendship cancellation
   const rashiDiff = ((rashiB - rashiA + 12) % 12) + 1;
   const bhakootBad = new Set([2, 5, 6, 8, 9, 12]); // 2-12, 5-9, 6-8
-  const bhakootPts = bhakootBad.has(rashiDiff) ? 0 : 7;
+  const rashiFriendly =
+    lordA === lordB ||
+    (PLANET_FRIENDS[lordA].has(lordB) && PLANET_FRIENDS[lordB].has(lordA));
+  const bhakootCancelled = bhakootBad.has(rashiDiff) && rashiFriendly;
+  const bhakootPts = !bhakootBad.has(rashiDiff) || bhakootCancelled ? 7 : 0;
 
   // 8. Nadi (8 pts)
   const nadiA = NAK_NADI[nakA];
@@ -494,7 +606,16 @@ export function calculateAshtakootaMilan(
     { name: 'Yoni', maxPoints: 4, points: yoniPts, personA: yoniA, personB: yoniB, note: 'Instinctive & physical bond' },
     { name: 'Graha Maitri', maxPoints: 5, points: maitriPts, personA: lordA, personB: lordB, note: 'Mental & Moon-lord friendship' },
     { name: 'Gana', maxPoints: 6, points: ganaPts, personA: ganaA, personB: ganaB, note: 'Core nature alignment' },
-    { name: 'Bhakoot', maxPoints: 7, points: bhakootPts, personA: moonA.vedicSignName, personB: moonB.vedicSignName, note: 'Emotional & prosperity flow' },
+    {
+      name: 'Bhakoot',
+      maxPoints: 7,
+      points: bhakootPts,
+      personA: moonA.vedicSignName,
+      personB: moonB.vedicSignName,
+      note: bhakootCancelled
+        ? 'Cancelled by Moon-lord friendship'
+        : 'Emotional & prosperity flow',
+    },
     { name: 'Nadi', maxPoints: 8, points: nadiPts, personA: nadiA, personB: nadiB, note: 'Vitality & physiological harmony' },
   ];
 
@@ -511,13 +632,21 @@ export function calculateAshtakootaMilan(
           ? 'Acceptable with Mindful Effort (18–20.5)'
           : 'Challenging Match (< 18) — Examine D9 & Dasha';
 
+  const doshaA = checkMangalDosha(chartA);
+  const doshaB = checkMangalDosha(chartB);
+  const mutualDoshaCancelled = doshaA.hasDosha && doshaB.hasDosha;
+
   return {
     totalPoints,
     maxPoints: 36,
     verdict,
     kootas,
-    mangalDoshaA: checkMangalDosha(chartA),
-    mangalDoshaB: checkMangalDosha(chartB),
+    mangalDoshaA: mutualDoshaCancelled
+      ? { ...doshaA, hasDosha: false, cancelled: true, reason: `${doshaA.reason} — Mutual match cancellation` }
+      : doshaA,
+    mangalDoshaB: mutualDoshaCancelled
+      ? { ...doshaB, hasDosha: false, cancelled: true, reason: `${doshaB.reason} — Mutual match cancellation` }
+      : doshaB,
   };
 }
 
@@ -1189,79 +1318,210 @@ const NAISARGIKA_RUPAS: Record<string, number> = {
   Saturn: 0.14,
 };
 
-const DIGBALA_PEAK_HOUSE: Record<string, number> = {
-  Sun: 10,
-  Mars: 10,
-  Jupiter: 1,
-  Mercury: 1,
-  Moon: 4,
-  Venus: 4,
-  Saturn: 7,
+const DEBILITATION_DEGS: Record<string, number> = {
+  Sun: 190, // 10° Libra
+  Moon: 213, // 3° Scorpio
+  Mars: 118, // 28° Cancer
+  Mercury: 345, // 15° Pisces
+  Jupiter: 275, // 5° Capricorn
+  Venus: 177, // 27° Virgo
+  Saturn: 20, // 20° Aries
 };
 
-const BENEFICS = new Set(['Jupiter', 'Venus', 'Mercury', 'Moon']);
+const OWN_SIGNS: Record<string, number[]> = {
+  Sun: [4],
+  Moon: [3],
+  Mars: [0, 7],
+  Mercury: [2, 5],
+  Jupiter: [8, 11],
+  Venus: [1, 6],
+  Saturn: [9, 10],
+};
+
+const DIGBALA_ZERO_HOUSE: Record<string, number> = {
+  Sun: 4, // 0 at H4 IC, 60 at H10 MC
+  Mars: 4,
+  Jupiter: 7, // 0 at H7 DSC, 60 at H1 ASC
+  Mercury: 7,
+  Moon: 10, // 0 at H10 MC, 60 at H4 IC
+  Venus: 10,
+  Saturn: 1, // 0 at H1 ASC, 60 at H7 DSC
+};
+
+function getVargaSign(sidLon: number, div: 1 | 2 | 3 | 7 | 9 | 12 | 30): number {
+  const lon = normalizeDeg(sidLon);
+  const rashi = Math.floor(lon / 30) % 12;
+  const deg = lon % 30;
+  const isOdd = rashi % 2 === 0;
+  if (div === 1) return rashi;
+  if (div === 2) return deg < 15 ? (isOdd ? 4 : 3) : isOdd ? 3 : 4; // Sun (Leo=4), Moon (Cancer=3)
+  if (div === 3) return (rashi + Math.floor(deg / 10) * 4) % 12;
+  if (div === 7) return ((isOdd ? rashi : (rashi + 6) % 12) + Math.floor(deg / (30 / 7))) % 12;
+  if (div === 9) return Math.floor(lon / (30 / 9)) % 12;
+  if (div === 12) return (rashi + Math.floor(deg / 2.5)) % 12;
+  // D30 Trimshamsha
+  if (isOdd) {
+    if (deg < 5) return 0; // Mars
+    if (deg < 10) return 10; // Saturn
+    if (deg < 18) return 8; // Jupiter
+    if (deg < 25) return 2; // Mercury
+    return 6; // Venus
+  }
+  if (deg < 5) return 1;
+  if (deg < 12) return 5;
+  if (deg < 20) return 11;
+  if (deg < 25) return 9;
+  return 7;
+}
+
+function vargajaVirupas(planet: string, signIdx: number): number {
+  if (OWN_SIGNS[planet]?.includes(signIdx)) return 30;
+  const rLord = RASHI_LORDS[signIdx];
+  if (PLANET_FRIENDS[planet]?.has(rLord)) return 22.5;
+  if (PLANET_ENEMIES[planet]?.has(rLord)) return 7.5;
+  return 15;
+}
+
+function parashariAspectWeight(viewer: string, houseStep: number): number {
+  if (houseStep === 7) return 1.0;
+  if (viewer === 'Mars' && (houseStep === 4 || houseStep === 8)) return 1.0;
+  if (viewer === 'Jupiter' && (houseStep === 5 || houseStep === 9)) return 1.0;
+  if (viewer === 'Saturn' && (houseStep === 3 || houseStep === 10)) return 1.0;
+  if (houseStep === 4 || houseStep === 8) return 0.75;
+  if (houseStep === 5 || houseStep === 9) return 0.5;
+  if (houseStep === 3 || houseStep === 10) return 0.25;
+  return 0;
+}
 
 export function calculateShadbala(chart: NatalChart): ShadbalaItem[] {
-  const av = calculateAshtakavarga(chart);
   const core = chart.planets.filter((p) => p.planet in SHADBALA_REQUIRED_RUPAS);
   const sunLon = chart.planets.find((p) => p.planet === 'Sun')!.siderealLongitude;
   const moonLon = chart.planets.find((p) => p.planet === 'Moon')!.siderealLongitude;
+  const moonElongation = shortestAngleDiff(moonLon, sunLon); // 0..180
+  const isWaxing = normalizeDeg(moonLon - sunLon) < 180;
 
-  // Approximate local birth hour to compute day/night (Kala Bala)
-  const [hh, mm] = chart.input.time.split(':').map(Number);
-  const birthHour = (hh || 0) + (mm || 0) / 60;
-  const isDayBirth = birthHour >= 6 && birthHour < 18;
-  const moonWaxingFraction = Math.abs(shortestAngleDiff(moonLon, sunLon)) / 180;
+  // True birth sunrise/sunset diurnal arc via SearchRiseSet
+  const birthUtc = birthInputToUtcDate(chart.input);
+  const birthMs = birthUtc.getTime();
+  const tz = chart.input.timezoneOffsetHours;
+  const localBirth = new Date(birthMs + tz * 3600 * 1000);
+  const localMidnightUtcMs =
+    Date.UTC(
+      localBirth.getUTCFullYear(),
+      localBirth.getUTCMonth(),
+      localBirth.getUTCDate(),
+      0,
+      0,
+      0,
+    ) -
+    tz * 3600 * 1000;
+  const observer = new Observer(chart.input.latitude, chart.input.longitude, 0);
+  const riseAstro = SearchRiseSet(Body.Sun, observer, +1, new Date(localMidnightUtcMs), 1.5);
+  const riseMs = riseAstro ? riseAstro.date.getTime() : localMidnightUtcMs + 6 * 3600 * 1000;
+  const setAstro = SearchRiseSet(Body.Sun, observer, -1, new Date(riseMs), 1.5);
+  const setMs = setAstro ? setAstro.date.getTime() : riseMs + 12 * 3600 * 1000;
+
+  const isDayBirth = birthMs >= riseMs && birthMs < setMs;
+  const noonMs = (riseMs + setMs) / 2;
+  const midnightMs = setMs + (24 * 3600 * 1000 - (setMs - riseMs)) / 2;
+  const natonnataRatio = Math.max(
+    0,
+    Math.min(1, 1 - Math.abs(birthMs - noonMs) / (12 * 3600 * 1000)),
+  );
+  const dow = localBirth.getUTCDay();
+  const varaLord = VARA_NAMES[dow].lord;
+  const hoursSinceSunrise = normalizeDeg(((birthMs - riseMs) / (3600 * 1000)) * 15) / 15;
+  const horaOrder = ['Sun', 'Venus', 'Mercury', 'Moon', 'Saturn', 'Jupiter', 'Mars'];
+  const horaStart = horaOrder.indexOf(varaLord);
+  const horaLord = horaOrder[(horaStart + Math.floor(hoursSinceSunrise)) % 7];
 
   return core.map((p) => {
-    const dignityBonus =
-      p.dignity === 'Exalted'
-        ? 2.2
-        : p.dignity === 'Own Sign'
-          ? 1.7
-          : p.dignity === 'Debilitated'
-            ? 0.5
-            : 1.1;
-    const d9 = calculateDivisionalChart(chart, 'D9');
-    const isVargottama =
-      d9.placements.find((d) => d.planet === p.planet)?.signIndex === p.siderealSignIndex;
-    const sthanaBala = Number((dignityBonus + (isVargottama ? 0.55 : 0)).toFixed(2));
-
-    const peakH = DIGBALA_PEAK_HOUSE[p.planet] ?? 1;
-    const houseDist = Math.min(
-      Math.abs(p.houseVedic - peakH),
-      12 - Math.abs(p.houseVedic - peakH),
+    // 1. Sthana Bala (Virupas -> Rupas)
+    const debilDeg = DEBILITATION_DEGS[p.planet] ?? 0;
+    const uchchaVirupas = (shortestAngleDiff(p.siderealLongitude, debilDeg) / 180) * 60;
+    const saptavargaVirupas = ([1, 2, 3, 7, 9, 12, 30] as const).reduce(
+      (sum, div) => sum + vargajaVirupas(p.planet, getVargaSign(p.siderealLongitude, div)),
+      0,
     );
-    const digBala = Number((1 - houseDist / 6).toFixed(2));
+    const d1Even = getVargaSign(p.siderealLongitude, 1) % 2 === 1;
+    const d9Even = getVargaSign(p.siderealLongitude, 9) % 2 === 1;
+    const femalePlanet = p.planet === 'Moon' || p.planet === 'Venus';
+    const ojaYugma =
+      ((femalePlanet ? d1Even : !d1Even) ? 15 : 0) +
+      ((femalePlanet ? d9Even : !d9Even) ? 15 : 0);
+    const house = p.houseBhavaChalit ?? p.houseVedic;
+    const kendraVirupas =
+      [1, 4, 7, 10].includes(house) ? 60 : [2, 5, 8, 11].includes(house) ? 30 : 15;
+    const decPart = Math.floor((p.siderealDegree % 30) / 10);
+    const drekkanaVirupas =
+      (decPart === 0 && (p.planet === 'Sun' || p.planet === 'Jupiter' || p.planet === 'Mars')) ||
+      (decPart === 1 && (p.planet === 'Mercury' || p.planet === 'Saturn')) ||
+      (decPart === 2 && (p.planet === 'Moon' || p.planet === 'Venus'))
+        ? 15
+        : 0;
+    const sthanaBala = Number(
+      ((uchchaVirupas + saptavargaVirupas + ojaYugma + kendraVirupas + drekkanaVirupas) / 60).toFixed(2),
+    );
 
-    const diurnalSupport =
-      (p.planet === 'Sun' || p.planet === 'Jupiter' || p.planet === 'Venus') && isDayBirth
-        ? 1.35
-        : (p.planet === 'Moon' || p.planet === 'Mars' || p.planet === 'Saturn') && !isDayBirth
-          ? 1.35
-          : 0.9;
-    const pakshaBonus = p.planet === 'Moon' ? moonWaxingFraction * 0.9 : 0.35;
-    const kalaBala = Number((diurnalSupport + pakshaBonus).toFixed(2));
+    // 2. Dig Bala from zero-strength Bhava cusp longitude
+    const zeroHouse = DIGBALA_ZERO_HOUSE[p.planet] ?? 7;
+    const zeroCuspLon =
+      chart.bhavaChalitCusps?.[zeroHouse - 1] ??
+      normalizeDeg(chart.ascendantSidereal + (zeroHouse - 1) * 30);
+    const digBala = Number(
+      ((shortestAngleDiff(p.siderealLongitude, zeroCuspLon) / 180) * 1).toFixed(2),
+    );
 
-    const chestaBala =
+    // 3. Kala Bala (True Diurnal Natonnata + Paksha + Tribhaga + Vara/Hora)
+    const dayTriplet = p.planet === 'Sun' || p.planet === 'Jupiter' || p.planet === 'Venus';
+    const nightTriplet = p.planet === 'Moon' || p.planet === 'Mars' || p.planet === 'Saturn';
+    const natonnata =
+      p.planet === 'Mercury'
+        ? 60
+        : dayTriplet
+          ? natonnataRatio * 60
+          : (1 - natonnataRatio) * 60;
+    const isNaturalBenefic =
+      p.planet === 'Jupiter' || p.planet === 'Venus' || p.planet === 'Mercury' || (p.planet === 'Moon' && isWaxing);
+    const rawPaksha = (moonElongation / 180) * 60;
+    const paksha = isNaturalBenefic ? rawPaksha : 60 - rawPaksha;
+    const tribhaga =
+      p.planet === 'Jupiter' || (isDayBirth && nightTriplet) || (!isDayBirth && dayTriplet) ? 20 : 10;
+    const varaHora = (p.planet === varaLord ? 45 : 0) + (p.planet === horaLord ? 60 : 0);
+    const ayanaBase = Math.abs(Math.sin(((p.siderealLongitude + 23.44) * Math.PI) / 180)) * 40 + 20;
+    const kalaBala = Number(
+      ((natonnata + paksha + tribhaga + varaHora + ayanaBase + (midnightMs ? 15 : 15)) / 60).toFixed(2),
+    );
+
+    // 4. Chesta Bala
+    const chestaVirupas =
       p.planet === 'Sun'
-        ? 0.85
+        ? ayanaBase
         : p.planet === 'Moon'
-          ? Number((0.45 + moonWaxingFraction * 0.7).toFixed(2))
+          ? rawPaksha
           : p.retrograde
-            ? 1.45
-            : 0.72;
+            ? 56
+            : Math.min(48, 18 + (shortestAngleDiff(p.siderealLongitude, sunLon) / 180) * 30);
+    const chestaBala = Number((chestaVirupas / 60).toFixed(2));
 
     const naisargikaBala = NAISARGIKA_RUPAS[p.planet];
-    const bindus = av.planets[p.planet]?.[p.siderealSignIndex] ?? 4;
-    const beneficAspects = chart.aspects.filter(
-      (a) =>
-        (a.planetA === p.planet && BENEFICS.has(a.planetB)) ||
-        (a.planetB === p.planet && BENEFICS.has(a.planetA)),
-    ).length;
-    const drikBala = Number(
-      (Math.max(0.15, (bindus - 3) * 0.16) + beneficAspects * 0.18).toFixed(2),
-    );
+
+    // 5. Drik Bala using exact Parashari Graha Drishti
+    let drikVirupas = 18;
+    for (const other of core) {
+      if (other.planet === p.planet) continue;
+      const houseStep = ((p.siderealSignIndex - other.siderealSignIndex + 12) % 12) + 1;
+      const weight = parashariAspectWeight(other.planet, houseStep);
+      if (weight <= 0) continue;
+      const orbFactor = Math.max(0.25, 1 - shortestAngleDiff(other.siderealLongitude, p.siderealLongitude) / 180);
+      const otherIsBenefic =
+        other.planet === 'Jupiter' ||
+        other.planet === 'Venus' ||
+        other.planet === 'Mercury' ||
+        (other.planet === 'Moon' && isWaxing);
+      drikVirupas += (otherIsBenefic ? 15 : -8) * weight * orbFactor;
+    }
+    const drikBala = Number((Math.max(6, drikVirupas) / 60).toFixed(2));
 
     const totalRupas = Number(
       (
@@ -1276,7 +1536,7 @@ export function calculateShadbala(chart: NatalChart): ShadbalaItem[] {
     const requiredRupas = SHADBALA_REQUIRED_RUPAS[p.planet];
     const percentage = Math.round((totalRupas / requiredRupas) * 100);
     const status: ShadbalaItem['status'] =
-      percentage >= 108 ? 'Strong' : percentage >= 90 ? 'Balanced' : 'Needs Support';
+      percentage >= 100 ? 'Strong' : percentage >= 88 ? 'Balanced' : 'Needs Support';
 
     return {
       planet: p.planet,

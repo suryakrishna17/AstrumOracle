@@ -282,4 +282,33 @@ describe('Vedic Jyotish Engine', () => {
       );
     }
   });
+
+  it('computes Bhava Chalit cusps, KP/Raman ayanamsa, topocentric Moon parallax, Panchang end times & Mangal Parihara', () => {
+    assert.equal(chartA.bhavaChalitCusps.length, 12);
+    assert.ok(
+      chartA.planets.every((p) => p.houseBhavaChalit >= 1 && p.houseBhavaChalit <= 12),
+    );
+
+    const chartKp = calculateNatalChart({ ...chartA.input, ayanamsaType: 'kp' });
+    const chartRaman = calculateNatalChart({ ...chartA.input, ayanamsaType: 'raman' });
+    assert.ok(chartKp.ayanamsa < chartA.ayanamsa);
+    assert.ok(chartRaman.ayanamsa < chartKp.ayanamsa);
+
+    const chartTopo = calculateNatalChart({ ...chartA.input, topocentricMoon: true });
+    const moonGeo = chartA.planets.find((p) => p.planet === 'Moon')!;
+    const moonTopo = chartTopo.planets.find((p) => p.planet === 'Moon')!;
+    assert.notEqual(moonGeo.tropicalLongitude, moonTopo.tropicalLongitude);
+    assert.ok(Math.abs(moonGeo.tropicalLongitude - moonTopo.tropicalLongitude) <= 1.2);
+
+    const p = calculatePanchang(new Date('2026-12-28T06:00:00Z'), 5.5);
+    assert.match(p.tithiEndsAt, /^(?:Next day )?\d{2}:\d{2}|Tomorrow$/);
+    assert.match(p.nakshatraEndsAt, /^(?:Next day )?\d{2}:\d{2}|Tomorrow$/);
+    assert.match(p.yogaEndsAt, /^(?:Next day )?\d{2}:\d{2}|Tomorrow$/);
+
+    // Reference Chart A has Mars in Own Sign Aries in H4 -> Mangal Dosha Parihara cancelled
+    const milan = calculateAshtakootaMilan(chartA, chartB);
+    assert.equal(milan.mangalDoshaA.rawDosha, true);
+    assert.equal(milan.mangalDoshaA.cancelled, true);
+    assert.equal(milan.mangalDoshaA.hasDosha, false);
+  });
 });

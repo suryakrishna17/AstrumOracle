@@ -2,8 +2,10 @@ import {
   Body,
   Ecliptic,
   EclipticGeoMoon,
+  Equator,
   GeoVector,
   MakeTime,
+  Observer,
   SiderealTime,
   SunPosition,
   e_tilt,
@@ -120,14 +122,61 @@ export function birthInputToUtcDate(input: BirthInput): Date {
 }
 
 /**
- * True Lahiri (Chitra Paksha) Ayanamsa with nutation in longitude (dpsi/3600).
- * Keeps fixed sidereal longitudes locked to Spica (Chitra) at 180° Virgo/Libra boundary.
+ * Sidereal Ayanamsa with nutation in longitude (dpsi/3600).
+ * Supports True Lahiri (Chitra Paksha), KP (Krishnamurti), and B.V. Raman.
  */
-export function calculateLahiriAyanamsa(astroTime: AstroTime): number {
+export function calculateLahiriAyanamsa(
+  astroTime: AstroTime,
+  ayanamsaType: 'lahiri' | 'kp' | 'raman' = 'lahiri',
+): number {
   const julianCenturiesFromJ2000 = astroTime.tt / 36525;
-  const meanLahiri = 23.85305 + julianCenturiesFromJ2000 * 1.39697128;
   const nutationDeg = e_tilt(astroTime).dpsi / 3600;
-  return meanLahiri + nutationDeg;
+  const baseAtJ2000 =
+    ayanamsaType === 'kp'
+      ? 23.758055
+      : ayanamsaType === 'raman'
+        ? 22.41667
+        : 23.85305;
+  const meanAyanamsa = baseAtJ2000 + julianCenturiesFromJ2000 * 1.39697128;
+  return meanAyanamsa + nutationDeg;
+}
+
+/**
+ * Computes Sripati (Bhava Chalit) house start sandhis in sidereal longitude.
+ */
+export function calculateSripatiBhavaCusps(
+  ascSidereal: number,
+  mcSidereal: number,
+): number[] {
+  const c1 = normalizeDeg(ascSidereal);
+  const c10 = normalizeDeg(mcSidereal);
+  const c4 = normalizeDeg(c10 + 180);
+  const c7 = normalizeDeg(c1 + 180);
+
+  const q1Span = normalizeDeg(c4 - c1); // Q1 arc ASC -> IC
+  const q2Span = normalizeDeg(c7 - c4); // Q2 arc IC -> DSC
+
+  const bhavaMidpoints = [
+    c1,
+    normalizeDeg(c1 + q1Span / 3),
+    normalizeDeg(c1 + (2 * q1Span) / 3),
+    c4,
+    normalizeDeg(c4 + q2Span / 3),
+    normalizeDeg(c4 + (2 * q2Span) / 3),
+    c7,
+    normalizeDeg(c7 + q1Span / 3),
+    normalizeDeg(c7 + (2 * q1Span) / 3),
+    c10,
+    normalizeDeg(c10 + q2Span / 3),
+    normalizeDeg(c10 + (2 * q2Span) / 3),
+  ];
+
+  // Sandhi (start boundary of house i) sits halfway between midpoint(i-1) and midpoint(i)
+  return bhavaMidpoints.map((mid, i) => {
+    const prev = bhavaMidpoints[(i + 11) % 12];
+    const halfArc = normalizeDeg(mid - prev) / 2;
+    return Number(normalizeDeg(prev + halfArc).toFixed(2));
+  });
 }
 
 export function getNakshatraInfo(siderealLon: number): {
@@ -368,9 +417,21 @@ function getBodyTropicalLongitude(
   body: Body | null,
   astroTime: AstroTime,
   nodeType: 'mean' | 'true' = 'mean',
+  topocentricObserver?: Observer,
 ): number {
   if (name === 'Sun') return normalizeDeg(SunPosition(astroTime).elon);
-  if (name === 'Moon') return normalizeDeg(EclipticGeoMoon(astroTime).lon);
+  if (name === 'Moon') {
+    if (topocentricObserver) {
+      const eq = Equator(Body.Moon, astroTime, topocentricObserver, true, true);
+      const raRad = eq.ra * 15 * DEG2RAD;
+      const decRad = eq.dec * DEG2RAD;
+      const epsRad = e_tilt(astroTime).tobl * DEG2RAD;
+      const y = Math.sin(raRad) * Math.cos(epsRad) + Math.tan(decRad) * Math.sin(epsRad);
+      const x = Math.cos(raRad);
+      return normalizeDeg(Math.atan2(y, x) * RAD2DEG);
+    }
+    return normalizeDeg(EclipticGeoMoon(astroTime).lon);
+  }
   if (name === 'Rahu / North Node') {
     return nodeType === 'true'
       ? getTrueNorthNodeLongitude(astroTime)
@@ -554,7 +615,8 @@ export function calculateNatalChart(
 ): NatalChart {
   const utcDate = birthInputToUtcDate(input);
   const astroTime = MakeTime(utcDate);
-  const ayanamsa = calculateLahiriAyanamsa(astroTime);
+  const ayanamsaType = input.ayanamsaType ?? 'lahiri';
+  const ayanamsa = calculateLahiriAyanamsa(astroTime, ayanamsaType);
 
   const { ascendant, midheaven } = calculateAscendantAndMC(
     astroTime,
@@ -569,6 +631,8 @@ export function calculateNatalChart(
 
   const ascSignIdxW = Math.floor(ascendant / 30) % 12;
   const ascSidereal = normalizeDeg(ascendant - ayanamsa);
+  const mcSidereal = normalizeDeg(midheaven - ayanamsa);
+  const bhavaChalitCusps = calculateSripatiBhavaCusps(ascSidereal, mcSidereal);
   const ascSignIdxV = Math.floor(ascSidereal / 30) % 12;
   const ascNak = getNakshatraInfo(ascSidereal);
 
@@ -588,18 +652,28 @@ export function calculateNatalChart(
   };
 
   const nodeType = input.nodeType ?? 'mean';
+  const topocentricObserver = input.topocentricMoon
+    ? new Observer(input.latitude, input.longitude, 0)
+    : undefined;
   const planets: PlanetPosition[] = TRACKED_BODIES.map((tb) => {
-    const tropLon = getBodyTropicalLongitude(tb.name, tb.body, astroTime, nodeType);
+    const tropLon = getBodyTropicalLongitude(
+      tb.name,
+      tb.body,
+      astroTime,
+      nodeType,
+      tb.name === 'Moon' ? topocentricObserver : undefined,
+    );
     const sidLon = normalizeDeg(tropLon - ayanamsa);
 
     const tropSignIdx = Math.floor(tropLon / 30) % 12;
     const sidSignIdx = Math.floor(sidLon / 30) % 12;
     const nak = getNakshatraInfo(sidLon);
 
-    // Whole-Sign Houses for both Western (Whole Sign) and Vedic (Rashi Bhava)
+    // Whole-Sign Houses for Western/Vedic, plus Placidus and Sripati Bhava Chalit
     const houseWestern = ((tropSignIdx - ascSignIdxW + 12) % 12) + 1;
     const housePlacidus = getPlacidusHouseForLon(tropLon, placidusCusps);
     const houseVedic = ((sidSignIdx - ascSignIdxV + 12) % 12) + 1;
+    const houseBhavaChalit = getPlacidusHouseForLon(sidLon, bhavaChalitCusps);
     const combustOrb = COMBUST_ORB[tb.name];
     const combust =
       typeof combustOrb === 'number' &&
@@ -628,6 +702,7 @@ export function calculateNatalChart(
       houseWestern,
       housePlacidus,
       houseVedic,
+      houseBhavaChalit,
       retrograde: isRetrograde(tb.name, tb.body, utcDate, nodeType),
       dignity: getPlanetaryDignity(tb.name, sidSignIdx),
       combust,
@@ -638,6 +713,7 @@ export function calculateNatalChart(
     input,
     utcIso: utcDate.toISOString(),
     ayanamsa: Number(ayanamsa.toFixed(4)),
+    ayanamsaType,
     ascendantTropical: Number(ascendant.toFixed(2)),
     ascendantSidereal: Number(ascSidereal.toFixed(2)),
     ascendantSignWestern: TROPICAL_SIGNS[ascSignIdxW],
@@ -651,6 +727,7 @@ export function calculateNatalChart(
     midheavenSignWestern: TROPICAL_SIGNS[mcSignIdxW],
     midheavenDegreeWestern: Number((midheaven % 30).toFixed(2)),
     placidusCusps,
+    bhavaChalitCusps,
     annualProfection: calculateAnnualProfection(utcDate, transitDate, ascSignIdxW),
     planets,
     aspects: computeAspects(planets),

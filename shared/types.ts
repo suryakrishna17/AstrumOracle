@@ -13,6 +13,8 @@ export interface BirthInput {
   longitude: number;
   timezoneOffsetHours: number; // e.g., 5.5 for IST
   nodeType?: 'mean' | 'true';
+  ayanamsaType?: 'lahiri' | 'kp' | 'raman';
+  topocentricMoon?: boolean;
 }
 
 export interface PlanetPosition {
@@ -33,6 +35,7 @@ export interface PlanetPosition {
   houseWestern: number; // 1..12 Whole Sign
   housePlacidus: number; // 1..12 Placidus
   houseVedic: number; // 1..12 Rashi Bhava
+  houseBhavaChalit: number; // 1..12 Sripati Bhava Chalit
   retrograde: boolean;
   dignity: 'Exalted' | 'Own Sign' | 'Debilitated' | 'Neutral';
   combust: boolean;
@@ -218,10 +221,13 @@ export interface PanchangInfo {
   varaLord: string;
   tithiNumber: number;
   tithiName: string;
+  tithiEndsAt: string;
   paksha: 'Shukla' | 'Krishna';
   nakshatra: string;
   nakshatraPada: number;
+  nakshatraEndsAt: string;
   yoga: string;
+  yogaEndsAt: string;
   karana: string;
 }
 
@@ -239,14 +245,15 @@ export interface KundliMilanResult {
   maxPoints: 36;
   verdict: string;
   kootas: AshtakootaItem[];
-  mangalDoshaA: { hasDosha: boolean; house: number; reason: string };
-  mangalDoshaB: { hasDosha: boolean; house: number; reason: string };
+  mangalDoshaA: { hasDosha: boolean; rawDosha?: boolean; cancelled?: boolean; house: number; reason: string };
+  mangalDoshaB: { hasDosha: boolean; rawDosha?: boolean; cancelled?: boolean; house: number; reason: string };
 }
 
 export interface NatalChart {
   input: BirthInput;
   utcIso: string;
   ayanamsa: number;
+  ayanamsaType: 'lahiri' | 'kp' | 'raman';
   ascendantTropical: number;
   ascendantSidereal: number;
   ascendantSignWestern: string;
@@ -260,6 +267,7 @@ export interface NatalChart {
   midheavenSignWestern: string;
   midheavenDegreeWestern: number;
   placidusCusps: number[];
+  bhavaChalitCusps: number[];
   annualProfection: AnnualProfection;
   planets: PlanetPosition[];
   aspects: AspectInfo[];
