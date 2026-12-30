@@ -227,7 +227,7 @@ function buildUserPrompt(req: OracleReadingRequest, resonances: string[]): strin
     );
   } else if (req.mode === 'chat') {
     parts.push(
-      'Answer the user’s direct question concisely and specifically in plain English using their chart placements, active Dashas (exact dates), Navamsa D9 / Dashamsa D10, upcoming 90-day transit peaks, and Numerology cycles (and drawn Tarot cards if present). Lead with a clear direct answer before supporting details and concrete timing.',
+      'Answer the user’s direct question concisely (around 220–380 words, always finishing your final thought cleanly) in plain English using their chart placements, active Dashas (exact dates), Navamsa D9 / Dashamsa D10, upcoming 90-day transit peaks, and Numerology cycles (and drawn Tarot cards if present). Lead with a clear Bottom-Line Answer followed by short bullet points and concrete timing.',
     );
   }
 
@@ -260,7 +260,7 @@ async function callGemini(
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
       contents,
-      generationConfig: { temperature: 0.75, maxOutputTokens: 1600 },
+      generationConfig: { temperature: 0.75, maxOutputTokens: 2600 },
     }),
   });
 
@@ -298,17 +298,22 @@ async function callOpenAiCompatible(
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
 
+  const payload: Record<string, unknown> = {
+    model,
+    messages,
+    temperature: 0.75,
+    max_tokens: 2800,
+  };
+  if (model.startsWith('openai/gpt-oss-')) {
+    payload.reasoning_effort = 'low';
+  }
+
   const res = await fetch(endpoint, {
     method: 'POST',
     headers,
     signal: AbortSignal.timeout(25000),
     redirect: 'error',
-    body: JSON.stringify({
-      model,
-      messages,
-      temperature: 0.75,
-      max_tokens: 1600,
-    }),
+    body: JSON.stringify(payload),
   });
 
   if (!res.ok) {
@@ -498,7 +503,7 @@ export function createOracleSseStream(
         // Unified non-native-stream path (Gemini / OpenAI-compatible / Local Celestial fallback)
         const result = await runOracleReading(req, env, options);
         sendMeta(result.engine, result.modelUsed);
-        const chunks = result.content.match(/.{1,64}(\s|$)|\S+/g) ?? [result.content];
+        const chunks = result.content.match(/[\s\S]{1,64}/g) ?? [result.content];
         for (const chunk of chunks) {
           sendDelta(chunk);
         }

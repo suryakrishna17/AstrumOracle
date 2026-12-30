@@ -153,6 +153,34 @@ describe('Astrum Oracle AI Service', () => {
     assert.ok(sseText.includes('event: meta'));
     assert.ok(sseText.includes('event: delta'));
 
+    // Verify local SSE fallback preserves markdown paragraph breaks (\n\n) during streaming
+    const chatSseRes = await workerHandler.fetch(
+      new Request('https://astrum.example/api/oracle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'chat',
+          tradition: 'vedic',
+          chart: chartForWorker,
+          question: 'When will my career improve?',
+          stream: true,
+          aiConfig: { provider: 'local' },
+        }),
+      }),
+      mockEnv,
+    );
+    assert.equal(chatSseRes.status, 200);
+    const chatSseText = await chatSseRes.text();
+    const reconstructed = chatSseText
+      .split('\n\n')
+      .filter((blk) => blk.includes('event: delta'))
+      .map((blk) => {
+        const dataLine = blk.split('\n').find((l) => l.startsWith('data:'));
+        return dataLine ? (JSON.parse(dataLine.slice(5).trim()) as { text: string }).text : '';
+      })
+      .join('');
+    assert.ok(reconstructed.includes('\n\n- **Active Career Timing:**'));
+
     const notFoundApi = await workerHandler.fetch(
       new Request('https://astrum.example/api/unknown'),
       mockEnv,

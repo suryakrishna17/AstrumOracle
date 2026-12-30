@@ -50,6 +50,10 @@ interface Props {
   onCallOracle: (
     payload: Omit<OracleReadingRequest, 'aiConfig'>,
   ) => Promise<OracleReadingResponse>;
+  onStreamOracle?: (
+    payload: Omit<OracleReadingRequest, 'aiConfig'>,
+    onProgress: (partial: OracleReadingResponse) => void,
+  ) => Promise<OracleReadingResponse>;
   onSaveToJournal: (
     mode: 'milan' | 'chat',
     response: OracleReadingResponse,
@@ -63,6 +67,7 @@ export function VedicJyotishTab({
   proTelemetry = true,
   onToggleProTelemetry,
   onCallOracle,
+  onStreamOracle,
   onSaveToJournal,
 }: Props) {
   const [kundliStyle, setKundliStyle] = useState<KundliStyle>('north');
@@ -608,6 +613,7 @@ export function VedicJyotishTab({
           chart={chart}
           tradition="vedic"
           onCallOracle={onCallOracle}
+          onStreamOracle={onStreamOracle}
           onSaveToJournal={onSaveToJournal}
         />
 

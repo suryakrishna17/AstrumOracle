@@ -337,6 +337,7 @@ export default function App() {
   async function handleSendChat() {
     const trimmed = chatPrompt.trim();
     if (!trimmed || loadingChat) return;
+    const priorHistory = [...chatHistory];
     const nextHistory = [...chatHistory, { role: 'user' as const, content: trimmed }];
     setChatHistory(nextHistory);
     setChatPrompt('');
@@ -344,20 +345,31 @@ export default function App() {
 
     try {
       const historyWithSynthesis = synthesisReading
-        ? [{ role: 'assistant' as const, content: synthesisReading.content }, ...nextHistory.slice(0, -1)]
-        : nextHistory.slice(0, -1);
+        ? [
+            { role: 'user' as const, content: 'Consider the Astro-Tarot synthesis reading you just gave me.' },
+            { role: 'assistant' as const, content: synthesisReading.content.slice(0, 1800) },
+            ...priorHistory,
+          ]
+        : priorHistory;
 
-      const res = await callOracleApi({
-        mode: 'chat',
-        tradition,
-        chart,
-        spreadType,
-        cards: drawnCards,
-        question: trimmed,
-        history: historyWithSynthesis,
-      });
+      const res = await streamOracleApi(
+        {
+          mode: 'chat',
+          tradition,
+          chart,
+          spreadType,
+          cards: drawnCards,
+          question: trimmed,
+          history: historyWithSynthesis,
+        },
+        (partial) => {
+          setChatHistory([...nextHistory, { role: 'assistant', content: partial.content }]);
+        },
+      );
       setChatHistory([...nextHistory, { role: 'assistant', content: res.content }]);
     } catch (err) {
+      setChatHistory(priorHistory);
+      setChatPrompt(trimmed);
       setOracleError(err instanceof Error ? err.message : 'Oracle chat failed.');
     } finally {
       setLoadingChat(false);
@@ -1339,6 +1351,7 @@ export default function App() {
                 chart={chart}
                 tradition={tradition}
                 onCallOracle={callOracleApi}
+                onStreamOracle={streamOracleApi}
                 onSaveToJournal={handleSaveReadingToJournal}
               />
 
@@ -1548,6 +1561,7 @@ export default function App() {
             proTelemetry={proTelemetry}
             onToggleProTelemetry={setProTelemetry}
             onCallOracle={callOracleApi}
+            onStreamOracle={streamOracleApi}
             onSaveToJournal={handleSaveReadingToJournal}
           />
         )}
