@@ -63,7 +63,7 @@ export function decodeChartShareHash(hash: string): SharedChartPayload | null {
         ? inp.timezoneOffsetHours
         : 0;
     const tradition: AstrologyTradition =
-      parsed.tradition === 'vedic' ? 'vedic' : 'western';
+      parsed.tradition === 'western' ? 'western' : 'vedic';
 
     return {
       input: {

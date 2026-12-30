@@ -240,7 +240,7 @@ describe('Astrum Oracle AI Service', () => {
     assert.equal(decoded.input.latitude, 89.9);
     assert.equal(decoded.input.longitude, -180);
     assert.equal(decoded.input.timezoneOffsetHours, 0);
-    assert.equal(decoded.tradition, 'western');
+    assert.equal(decoded.tradition, 'vedic');
 
     // Cross-origin POST /api/oracle rejected with 403 on Cloudflare Worker
     type WorkerEnvArg = Parameters<typeof workerHandler.fetch>[1];

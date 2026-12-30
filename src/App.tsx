@@ -73,7 +73,7 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('observatory');
   const [tradition, setTradition] = useState<AstrologyTradition>(() => {
     const shared = typeof window !== 'undefined' ? decodeChartShareHash(window.location.hash) : null;
-    return shared?.tradition ?? 'western';
+    return shared?.tradition ?? 'vedic';
   });
   const [proTelemetry, setProTelemetry] = useState(true);
 
@@ -544,7 +544,7 @@ export default function App() {
               role="group"
               aria-label="Astrology tradition"
             >
-              {(['western', 'vedic'] as const).map((mode) => (
+              {(['vedic', 'western'] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
