@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Calendar, Compass, Hash, HeartHandshake, Sparkles } from 'lucide-react';
 import {
   NUMBER_ARCHETYPES,
@@ -46,6 +46,13 @@ export function NumerologyTab({ chart, onCallOracle, onSaveToJournal }: Props) {
   const [aiReading, setAiReading] = useState<OracleReadingResponse | null>(null);
   const [loadingAi, setLoadingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTestName(chart.input.name);
+    setSelectedDigit(profile.driverNumber);
+    setAiReading(null);
+    setAiError(null);
+  }, [chart.input.name, chart.utcIso, profile.driverNumber]);
 
   const activeArchetype = NUMBER_ARCHETYPES[selectedDigit] ?? NUMBER_ARCHETYPES[1];
 

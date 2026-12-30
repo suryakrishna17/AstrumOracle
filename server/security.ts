@@ -101,10 +101,12 @@ export function validateExternalAiBaseUrl(rawUrl: string, allowLocalhost = false
 
 export function sanitizeErrorMessage(raw: string): string {
   return raw
+    .replace(/\r?\n/g, ' ')
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [REDACTED]')
     .replace(/AIza[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/gsk_[0-9A-Za-z_-]{10,}/g, '[REDACTED_KEY]')
     .replace(/sk-[A-Za-z0-9_-]{10,}/g, '[REDACTED_KEY]')
+    .trim()
     .slice(0, 200);
 }
 

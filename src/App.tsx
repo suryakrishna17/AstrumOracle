@@ -52,12 +52,8 @@ import { NumerologyTab } from './components/NumerologyTab';
 import { TarotCardView } from './components/TarotCardView';
 import { TarotDeckFan } from './components/TarotDeckFan';
 import { VedicJyotishTab } from './components/VedicJyotishTab';
-import {
-  decodeChartShareHash,
-  downloadCosmicCardPng,
-  encodeChartShareUrl,
-  openPrintableObservatoryReport,
-} from './utils/shareReport';
+import { isValidYmd } from '../shared/astrologyEngine';
+import { encodeChartShareUrl, decodeChartShareHash, downloadCosmicCardPng, openPrintableObservatoryReport } from './utils/shareReport';
 import {
   loadAiConfig,
   loadJournal,
@@ -91,9 +87,7 @@ export default function App() {
   const safeInput: BirthInput = useMemo(
     () => ({
       ...birthInput,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(birthInput.date)
-        ? birthInput.date
-        : '2000-01-01',
+      date: isValidYmd(birthInput.date) ? birthInput.date : '2000-01-01',
       time: /^\d{2}:\d{2}$/.test(birthInput.time) ? birthInput.time : '12:00',
       latitude: Number.isFinite(birthInput.latitude)
         ? Math.max(-89.9, Math.min(89.9, birthInput.latitude))
@@ -185,6 +179,28 @@ export default function App() {
 
   const sun = chart.planets.find((p) => p.planet === 'Sun')!;
   const moon = chart.planets.find((p) => p.planet === 'Moon')!;
+  const activeSelectedPlanet = useMemo(
+    () =>
+      selectedPlanet
+        ? chart.planets.find((p) => p.planet === selectedPlanet.planet) ?? null
+        : null,
+    [chart.planets, selectedPlanet],
+  );
+
+  useEffect(() => {
+    setSelectedPlanet(null);
+    setNatalReading(null);
+    setForecastReading(null);
+    setSynthesisReading(null);
+    setOracleError(null);
+    setChatHistory([]);
+  }, [
+    chart.utcIso,
+    chart.ayanamsa,
+    chart.input.nodeType,
+    chart.input.latitude,
+    chart.input.longitude,
+  ]);
 
   async function callOracleApi(
     payload: Omit<OracleReadingRequest, 'aiConfig'>,
@@ -233,41 +249,49 @@ export default function App() {
       resonances: [],
     };
 
+    const processSseBlock = (block: string) => {
+      const lines = block.split(/\r?\n/);
+      let evName = 'message';
+      let dataStr = '';
+      for (const l of lines) {
+        if (l.startsWith('event:')) evName = l.slice(6).trim();
+        if (l.startsWith('data:')) dataStr += l.slice(5).trim();
+      }
+      if (!dataStr) return;
+      try {
+        const parsed = JSON.parse(dataStr) as Record<string, unknown>;
+        if (evName === 'meta') {
+          current = {
+            ...current,
+            engine: parsed.engine as OracleReadingResponse['engine'],
+            modelUsed: String(parsed.modelUsed ?? current.modelUsed),
+            resonances: (parsed.resonances as string[] | undefined) ?? [],
+          };
+          onProgress(current);
+        } else if (evName === 'delta') {
+          current = {
+            ...current,
+            content: current.content + String(parsed.text ?? ''),
+          };
+          onProgress(current);
+        }
+      } catch {
+        // Ignore malformed keepalive chunks
+      }
+    };
+
     while (true) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done) {
+        buffer += decoder.decode();
+        if (buffer.trim()) processSseBlock(buffer);
+        break;
+      }
       buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split('\n\n');
+      const blocks = buffer.split(/\r?\n\r?\n/);
       buffer = blocks.pop() ?? '';
       for (const block of blocks) {
-        const lines = block.split('\n');
-        let evName = 'message';
-        let dataStr = '';
-        for (const l of lines) {
-          if (l.startsWith('event:')) evName = l.slice(6).trim();
-          if (l.startsWith('data:')) dataStr += l.slice(5).trim();
-        }
-        if (!dataStr) continue;
-        try {
-          const parsed = JSON.parse(dataStr) as Record<string, unknown>;
-          if (evName === 'meta') {
-            current = {
-              ...current,
-              engine: parsed.engine as OracleReadingResponse['engine'],
-              modelUsed: String(parsed.modelUsed ?? current.modelUsed),
-              resonances: (parsed.resonances as string[] | undefined) ?? [],
-            };
-            onProgress(current);
-          } else if (evName === 'delta') {
-            current = {
-              ...current,
-              content: current.content + String(parsed.text ?? ''),
-            };
-            onProgress(current);
-          }
-        } catch {
-          // Ignore malformed keepalive chunks
-        }
+        processSseBlock(block);
       }
     }
     return current;
@@ -769,6 +793,7 @@ export default function App() {
                       value={birthInput.city}
                       date={birthInput.date}
                       time={birthInput.time}
+                      onTextChange={(city) => setBirthInput({ ...birthInput, city })}
                       onSelect={(place) =>
                         setBirthInput({
                           ...birthInput,
@@ -791,13 +816,14 @@ export default function App() {
                         id="birth-lat"
                         type="number"
                         step="0.0001"
-                        value={birthInput.latitude}
-                        onChange={(e) =>
+                        value={Number.isFinite(birthInput.latitude) ? birthInput.latitude : 0}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
                           setBirthInput({
                             ...birthInput,
-                            latitude: Number(e.target.value),
-                          })
-                        }
+                            latitude: Number.isFinite(v) ? v : 0,
+                          });
+                        }}
                         className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-2.5 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
@@ -809,13 +835,14 @@ export default function App() {
                         id="birth-lon"
                         type="number"
                         step="0.0001"
-                        value={birthInput.longitude}
-                        onChange={(e) =>
+                        value={Number.isFinite(birthInput.longitude) ? birthInput.longitude : 0}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
                           setBirthInput({
                             ...birthInput,
-                            longitude: Number(e.target.value),
-                          })
-                        }
+                            longitude: Number.isFinite(v) ? v : 0,
+                          });
+                        }}
                         className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-2.5 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
@@ -827,13 +854,18 @@ export default function App() {
                         id="birth-tz"
                         type="number"
                         step="0.25"
-                        value={birthInput.timezoneOffsetHours}
-                        onChange={(e) =>
+                        value={
+                          Number.isFinite(birthInput.timezoneOffsetHours)
+                            ? birthInput.timezoneOffsetHours
+                            : 0
+                        }
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
                           setBirthInput({
                             ...birthInput,
-                            timezoneOffsetHours: Number(e.target.value),
-                          })
-                        }
+                            timezoneOffsetHours: Number.isFinite(v) ? v : 0,
+                          });
+                        }}
                         className="mt-1 min-h-[40px] w-full rounded-lg border border-white/20 bg-black px-2.5 font-data text-xs text-white focus:border-[#22D3EE] focus:outline-none"
                       />
                     </div>
@@ -1061,7 +1093,7 @@ export default function App() {
                 <NatalWheelSvg
                   chart={chart}
                   tradition={tradition}
-                  selectedPlanet={selectedPlanet?.planet ?? null}
+                  selectedPlanet={activeSelectedPlanet?.planet ?? null}
                   onSelectPlanet={setSelectedPlanet}
                   transitPlanets={transitSkyChart?.transits.map((t) => {
                     const base = chart.planets.find((p) => p.planet === t.transitPlanet);
@@ -1106,13 +1138,14 @@ export default function App() {
                   </button>
                 </div>
 
-                {selectedPlanet && (
+                {activeSelectedPlanet && (
                   <div className="mt-3 rounded-lg border border-cyan-400/35 bg-cyan-500/10 p-3 text-xs text-white">
                     <p className="font-semibold text-[#67E8F9]">
-                      Plain-English Meaning: {selectedPlanet.symbol} {selectedPlanet.planet}
+                      Plain-English Meaning: {activeSelectedPlanet.symbol}{' '}
+                      {activeSelectedPlanet.planet}
                     </p>
                     <p className="mt-1 leading-relaxed text-[#CBD2E0]">
-                      {deducePlanetMeaning(selectedPlanet, tradition)}
+                      {deducePlanetMeaning(activeSelectedPlanet, tradition)}
                     </p>
                   </div>
                 )}
@@ -1463,7 +1496,7 @@ export default function App() {
                     </thead>
                     <tbody className="divide-y divide-white/10">
                       {chart.planets.map((p) => {
-                        const isSelected = selectedPlanet?.planet === p.planet;
+                        const isSelected = activeSelectedPlanet?.planet === p.planet;
                         return (
                           <tr
                             key={p.planet}

@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Clock, HeartHandshake, ShieldCheck, Sparkles, SunMoon } from 'lucide-react';
-import { calculateNatalChart } from '../../shared/astrologyEngine';
+import { calculateNatalChart, isValidYmd } from '../../shared/astrologyEngine';
 import {
   deduceAshtakavargaStory,
   deduceDashaPrediction,
@@ -164,12 +164,22 @@ export function VedicJyotishTab({
   const [verifiedCheckpoints, setVerifiedCheckpoints] = useState<Record<string, boolean>>({});
 
   const partnerChart = useMemo(() => {
+    const safeLat = Number.isFinite(partnerInput.latitude)
+      ? Math.max(-89.9, Math.min(89.9, partnerInput.latitude))
+      : 28.6139;
+    const safeLon = Number.isFinite(partnerInput.longitude)
+      ? Math.max(-180, Math.min(180, partnerInput.longitude))
+      : 77.209;
+    const safeTz = Number.isFinite(partnerInput.timezoneOffsetHours)
+      ? Math.max(-12, Math.min(14, partnerInput.timezoneOffsetHours))
+      : 0;
     const safePartner: BirthInput = {
       ...partnerInput,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(partnerInput.date)
-        ? partnerInput.date
-        : '2000-01-01',
+      date: isValidYmd(partnerInput.date) ? partnerInput.date : '2000-01-01',
       time: /^\d{2}:\d{2}$/.test(partnerInput.time) ? partnerInput.time : '12:00',
+      latitude: safeLat,
+      longitude: safeLon,
+      timezoneOffsetHours: safeTz,
     };
     return calculateNatalChart(safePartner);
   }, [partnerInput]);
@@ -183,6 +193,14 @@ export function VedicJyotishTab({
     [milan, chart.input.name, partnerInput.name],
   );
   const [milanError, setMilanError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSelectedMaha(null);
+    setSelectedAntar(null);
+    setSelectedPratyantar(null);
+    setMilanReading(null);
+    setMilanError(null);
+  }, [chart.utcIso, chart.ayanamsa, chart.input.nodeType]);
 
   async function handleRunMilanReading() {
     setLoadingMilan(true);

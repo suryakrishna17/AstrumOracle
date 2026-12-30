@@ -14,7 +14,10 @@ import {
   sanitizeErrorMessage,
   validateExternalAiBaseUrl,
 } from '../server/security.ts';
-import { decodeChartShareHash } from '../src/utils/shareReport.ts';
+import {
+  decodeChartShareHash,
+  encodeChartShareUrl,
+} from '../src/utils/shareReport.ts';
 import workerHandler from '../worker/index.ts';
 
 describe('Astrum Oracle AI Service', () => {
@@ -211,13 +214,14 @@ describe('Astrum Oracle AI Service', () => {
       'http://localhost:11434/v1',
     );
 
-    // Token / key redaction in errors
+    // Token / key & newline redaction in errors
     const redacted = sanitizeErrorMessage(
-      'Failed with Bearer sk-secret1234567890, gsk_liveGroqSecret12345 and AIzaSyD1234567890abc',
+      'Failed with Bearer sk-secret1234567890,\ngsk_liveGroqSecret12345\r\nand AIzaSyD1234567890abc',
     );
     assert.ok(!redacted.includes('sk-secret1234567890'));
     assert.ok(!redacted.includes('gsk_liveGroqSecret12345'));
     assert.ok(!redacted.includes('AIzaSyD1234567890abc'));
+    assert.ok(!/[\r\n]/.test(redacted));
 
     // Auto-detects Groq endpoints cleanly from gsk_ keys without needing manual AI_BASE_URL
     const groqFromEnv = resolveProvider(undefined, { OPENAI_API_KEY: 'gsk_test1234567890' });
@@ -244,6 +248,47 @@ describe('Astrum Oracle AI Service', () => {
 
     const badPanchang = resolvePanchangQuery('2026-12-27T00:00:00Z', '99', '28.6', '77.2');
     assert.equal(badPanchang.status, 400);
+
+    // Reject impossible calendar days (e.g. Feb 31) and array payloads
+    const badDateChart = resolveChartPayload({
+      name: 'Calendar Check',
+      date: '2005-02-31',
+      time: '10:16',
+      city: 'Delhi',
+      latitude: 28.6139,
+      longitude: 77.209,
+      timezoneOffsetHours: 5.5,
+    });
+    assert.equal(badDateChart.status, 400);
+
+    const arrayReq = validateAndSanitizeOracleRequest([] as unknown as Parameters<
+      typeof validateAndSanitizeOracleRequest
+    >[0]);
+    assert.ok(arrayReq.error);
+
+    // Share URL round-trips ayanamsaType and topocentricMoon
+    const fullShareUrl = encodeChartShareUrl(
+      {
+        name: 'KP Topo Test',
+        date: '2005-12-17',
+        time: '10:16',
+        city: 'Delhi',
+        latitude: 28.6139,
+        longitude: 77.209,
+        timezoneOffsetHours: 5.5,
+        nodeType: 'true',
+        ayanamsaType: 'kp',
+        topocentricMoon: true,
+      },
+      'vedic',
+      'https://astrumoracle.sk17.workers.dev/',
+    );
+    const fullHash = fullShareUrl.slice(fullShareUrl.indexOf('#'));
+    const roundTripped = decodeChartShareHash(fullHash);
+    assert.ok(roundTripped);
+    assert.equal(roundTripped.input.nodeType, 'true');
+    assert.equal(roundTripped.input.ayanamsaType, 'kp');
+    assert.equal(roundTripped.input.topocentricMoon, true);
 
     // Share URL hash strict bounds checking
     const maliciousPayload = {

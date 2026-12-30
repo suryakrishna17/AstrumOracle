@@ -1,4 +1,4 @@
-import { calculateNatalChart } from '../shared/astrologyEngine.js';
+import { calculateNatalChart, isValidYmd } from '../shared/astrologyEngine.js';
 import {
   CITY_PRESETS,
   resolveTimezoneOffsetHours,
@@ -36,8 +36,7 @@ export function isValidBirthInput(input: BirthInput): string | null {
   if (!input?.date || !/^\d{4}-\d{2}-\d{2}$/.test(input.date)) {
     return 'Invalid birth date (expected YYYY-MM-DD).';
   }
-  const [y, m, d] = input.date.split('-').map(Number);
-  if (y < 1800 || y > 2200 || m < 1 || m > 12 || d < 1 || d > 31) {
+  if (!isValidYmd(input.date)) {
     return 'Birth date values are out of range.';
   }
   if (!input?.time || !/^\d{2}:\d{2}$/.test(input.time)) {
@@ -78,7 +77,7 @@ export function isValidBirthInput(input: BirthInput): string | null {
 export function validateAndSanitizeOracleRequest(
   raw: OracleReadingRequest,
 ): { error?: string; request?: OracleReadingRequest } {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return { error: 'Invalid oracle request payload.' };
   }
   if (!VALID_MODES.has(raw.mode)) {

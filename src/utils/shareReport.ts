@@ -1,3 +1,4 @@
+import { isValidYmd } from '../../shared/astrologyEngine';
 import type { AstrologyTradition, BirthInput, NatalChart } from '../../shared/types';
 import { deduceChartScenario } from '../../shared/chartDeduction';
 import { calculateVimshottariDasha } from '../../shared/vedicEngine';
@@ -22,6 +23,8 @@ export function encodeChartShareUrl(
       longitude: input.longitude,
       timezoneOffsetHours: input.timezoneOffsetHours,
       nodeType: input.nodeType ?? 'mean',
+      ayanamsaType: input.ayanamsaType ?? 'lahiri',
+      topocentricMoon: input.topocentricMoon === true,
     },
     tradition,
   };
@@ -44,7 +47,7 @@ export function decodeChartShareHash(hash: string): SharedChartPayload | null {
     const parsed = JSON.parse(new TextDecoder().decode(bytes)) as Partial<SharedChartPayload>;
     const inp = parsed?.input;
     if (!inp || typeof inp !== 'object') return null;
-    if (typeof inp.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(inp.date)) return null;
+    if (typeof inp.date !== 'string' || !isValidYmd(inp.date)) return null;
     if (typeof inp.time !== 'string' || !/^\d{2}:\d{2}$/.test(inp.time)) return null;
 
     const latitude =
@@ -75,6 +78,9 @@ export function decodeChartShareHash(hash: string): SharedChartPayload | null {
         longitude,
         timezoneOffsetHours,
         nodeType: inp.nodeType === 'true' ? 'true' : 'mean',
+        ayanamsaType:
+          inp.ayanamsaType === 'kp' || inp.ayanamsaType === 'raman' ? inp.ayanamsaType : 'lahiri',
+        topocentricMoon: inp.topocentricMoon === true,
       },
       tradition,
     };
@@ -210,8 +216,11 @@ export function openPrintableObservatoryReport(
   chart: NatalChart,
   tradition: AstrologyTradition,
 ): void {
-  const win = window.open('', '_blank', 'noopener,noreferrer');
+  // Note: passing 'noopener,noreferrer' to window.open('', '_blank', ...) returns null in
+  // modern browsers per the WHATWG HTML spec, silently aborting report generation.
+  const win = window.open('', '_blank');
   if (!win) return;
+  win.opener = null;
 
   const deduction = deduceChartScenario(chart, tradition);
   const dasha = calculateVimshottariDasha(chart);

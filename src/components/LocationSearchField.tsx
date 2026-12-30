@@ -7,6 +7,7 @@ interface Props {
   date: string;
   time: string;
   onSelect: (place: CityPreset) => void;
+  onTextChange?: (val: string) => void;
   placeholder?: string;
   compact?: boolean;
 }
@@ -16,6 +17,7 @@ export function LocationSearchField({
   date,
   time,
   onSelect,
+  onTextChange,
   placeholder = 'Search any city, town, or village worldwide...',
   compact = false,
 }: Props) {
@@ -88,7 +90,9 @@ export function LocationSearchField({
           value={query}
           onFocus={() => setOpen(true)}
           onChange={(e) => {
-            setQuery(e.target.value);
+            const nextVal = e.target.value;
+            setQuery(nextVal);
+            onTextChange?.(nextVal);
             setOpen(true);
           }}
           placeholder={placeholder}
