@@ -5,45 +5,56 @@
 - **Live Observatory**: https://astrumoracle.sk17.workers.dev
 - **Repository**: https://github.com/suryakrishna17/AstrumOracle
 
-**Astrum Oracle** is an AI-powered **Western & Vedic Astrology + Tarot Observatory** built with React, TypeScript, Express, and `astronomy-engine`.
+**Astrum Oracle** is an AI-powered **Vedic & Western Astrology, Numerology, and Tarot Observatory** built with React 19, TypeScript, Tailwind CSS v4, Cloudflare Workers + Workers AI, and `astronomy-engine`.
 
-It combines JPL/VSOP87-level astronomical ephemeris calculations, Parashari & Tajika Jyotish timing systems, a complete 78-card Tarot deck, plain-English scenario deductions for non-astrologers, and multi-provider AI synthesis.
+It pairs astronomical ephemeris precision (VSOP87, nutation, topocentric lunar parallax, Lahiri/KP/Raman ayanamsas) with Parashari & Tajika Jyotish, Chaldean & Lo Shu Numerology, a bespoke 78-card Tarot suite, plain-English life deductions, and conversational AI Q&A—all in an ad-free, responsive OLED obsidian interface.
 
 ---
 
 ## Key Features
 
-### 1. Dual-Tradition Astronomical Natal Chart
-- **Real Ephemeris Math**: Computes geocentric longitudes for Sun, Moon, Mercury–Pluto, and Rahu/Ketu (**Mean Node** & **True Node** toggle) via `astronomy-engine`.
-- **Western & Vedic Modes**:
-  - **Western (Tropical)**: Interactive SVG Natal Wheel with **Whole Sign** and **Placidus** house systems, major aspects, Annual Profections, and upcoming **90-day exact transit peaks**.
-  - **Vedic (Sidereal / True Lahiri Ayanamsa)**: Nutation-corrected Lahiri longitudes, all **27 Nakshatras & Padas**, Planetary Dignities (`Exalted`, `Own Sign`, `Debilitated`, `Combust`, `Rx`).
-- **Worldwide Location Search**: Search any city, town, or village globally via `/api/geocode` (Open-Meteo + offline preset fallback) with date-aware historical DST / UTC offset resolution.
+### 1. Live Cosmic Life Pulse & Vedic-Default Natal Observatory
+- **Vedic (Sidereal) Default + Western (Tropical) Toggle**: Opens directly in **Vedic** mode with **True Lahiri (Chitra)**, **KP (Krishnamurti)**, and **B.V. Raman** Ayanamsa options, **Mean/True Node**, **Topocentric Moon parallax toggle**, and **Sripati Bhava Chalit** house-shift badges.
+- **Live Cosmic Life Pulse HUD**: Real-time radial alignment gauges (`0–100%`) across **Career & Drive**, **Love & Harmony**, **Money & Gains**, and **Focus & Study**, paired with **Abhijit Muhurta** peak hours and **Rahu Kaal** caution timing.
+- **Interactive Bi-Wheel Scrubber**: Slide transit dates from `-30` to `+90` days directly around your natal chart wheel, inspect **Key Natal Aspects** and **90-Day Exact Peaks** with plain-English explanations, and switch cleanly between **Quick** (plain-English) and **Pro Telemetry** views.
+- **Worldwide Location Search**: `/api/geocode` searches any city, town, or village globally (Open-Meteo + offline preset fallback) with date-aware historical DST/UTC offset resolution.
 
-### 2. Vedic Jyotish & Kundli Milan Suite
-- **North Indian (Diamond) & South Indian (Square) Kundli Charts** across **D1 (Rashi)**, **D9 (Navamsa)**, **D10 (Dashamsa)**, and **SR (Tajika Varshaphal / Solar Return)**.
-- **3-Level Vimshottari Dasha**: Interactive **Mahadasha → Antardasha → Pratyantardasha** timeline.
-- **Ashtakavarga**: Complete **337-bindu Sarvashtakavarga** & Bhinnashtakavarga tables.
-- **Gochara, Sade Sati & Classical Yogas**: Moon-relative & Lagna-relative transits, Sade Sati phase detection, and Yoga detection (*Gajakesari, Budhaditya, Chandra-Mangala, Pancha Mahapurusha, Vargottama*).
-- **Daily Panchang & 36-Point Ashtakoota Kundli Milan**: Vara, Tithi, Nakshatra, Yoga, Karana, 8-Koota compatibility scoring, and Mangal Dosha check.
+### 2. Full Vedic Jyotish, Dasha & Kundli Milan Studio
+- **Divisional Charts & Varshaphal**: North Indian (Diamond) & South Indian (Square) Kundli charts across **D1 (Rashi)**, **D4 (Property & Home)**, **D7 (Creativity & Children)**, **D9 (Navamsa / Marriage)**, **D10 (Dashamsa / Career)**, **D12 (Parents & Heritage)**, and **SR (Tajika Varshaphal / Solar Return)**.
+- **4-Level Vimshottari + 36-Year Yogini Dasha**: Interactive **Mahadasha → Antardasha → Pratyantardasha → Sookshma Dasha** drill-down with plain-English event forecasts, pitfalls, and recommended moves—cross-checked against **Yogini Dasha**.
+- **Classical Parashari Shadbala & Ashtakavarga 337**: Full 6-fold strength (`Uchcha`, `Saptavargaja` across D1–D30, `Oja-Yugma`, `Kendra`, `Drekkana`, sunrise-anchored `Natonnata/Kala`, `Dig`, `Chesta`, `Naisargika`, and Parashari `Drishti`) plus 337-bindu **Sarvashtakavarga** tables.
+- **Drik Panchang & Muhurta**: Daily Vara, Tithi, Nakshatra, Yoga, Karana with **exact local transition end times**, Sunrise/Sunset, **Abhijit Muhurta**, **Rahu Kaal / Yamaganda / Gulika Kaal**, and daytime **Choghadiya** slots.
+- **30-Day Opportunity Heatmap & Birth-Time Verification**: Color-coded 30-day **Golden / Balanced / Mindful** calendar matrix plus milestone-based Dasha birth-time verification.
+- **Kundli Milan Compatibility Studio**: Full-width 36-point Ashtakoota comparison with **Bhakoot friendship cancellation** and **Mangal Dosha Parihara** checks (from both Lagna & Moon, sign/house exceptions, Jupiter aspect, and mutual cancellation) plus AI compatibility readings.
 
-### 3. Tarot Sanctum & Astro-Tarot Synthesis
-- **Full 78-Card Deck** with upright/reversed meanings, sacred-geometry SVG card art, and Golden Dawn astrological correspondences.
-- **Spreads**: Daily Celestial Draw (1), Triad Horizon (3), and Celtic Cross (10).
-- **Astro-Tarot Synthesis**: Automatically links drawn cards to active natal planets, houses, and Ascendant, paired with interactive follow-up AI Oracle chat.
+### 3. Vedic (Chaldean & Lo Shu) + Pythagorean Numerology
+- **Core Birth & Name Numbers**: Computes **Driver / Mulank**, **Life Path / Bhagyank** (preserving Master Numbers `11`, `22`, `33`), **Chaldean Name Number**, and Pythagorean **Expression / Soul Urge / Personality**.
+- **Interactive 3×3 Lo Shu Grid**: Clickable grid highlighting active planes/arrows (*Mental*, *Emotional*, *Practical*, *Thought*, *Willpower*, *Action*, *Raj Yoga*, *Silver*) and missing digits with practical remedies.
+- **Name Vibration Tester & 12-Month Cycle**: Live spelling/business-name compatibility tester plus **Personal Year / Month / Day** and 12-month forecast roadmap.
 
-### 4. Plain-English Scenario Deductions & Forecasts
-- **No-Jargon Deduction Panel**: Translates charts, houses, Dashas, Vargas, and Ashtakavarga into clear everyday explanations.
-- **Daily & 30-Day Monthly Predictions**: Grounded in Daily Tara Bala, Moon transit house, Panchang, Pratyantardasha windows, and dated transit peaks.
-- **Local Reading Journal**: Save profiles and readings with reflection notes and JSON export.
+### 4. Ask Oracle Q&A, Tarot Sanctum & Astro-Tarot Synthesis
+- **Ask Astrum Oracle Anything**: Conversational Q&A available inside **Natal Chart** and **Vedic Jyotish** with one-click prompts (*Career & Job Switch*, *Love & Marriage*, *Money & Finances*, *Education & Exams*) backed by your chart, Dashas, D9/D10, and Numerology.
+- **78-Card Tarot Deck & Deck Fan**: Bespoke geometric Major Arcana art, **Daily (1)**, **Triad Horizon (3)**, and **Celtic Cross (10)** spreads, touch-swipeable **Hand-Pick Deck Fan**, Golden Dawn planetary resonances, and multi-turn Synthesis chat.
+- **Sharing, Export & Journal**: URL-hash shareable charts (`#chart=...`), downloadable **1200×675 Cosmic Card PNG**, printable PDF observatory report, and local **Reading Journal** with reflection notes and JSON export.
 
 ---
 
-## Tech Stack
-- **Frontend**: React 19, Vite 7, TypeScript, Tailwind CSS v4, Lucide Icons
+## Tech Stack & AI Providers
+- **Frontend**: React 19, Vite 7, TypeScript, Tailwind CSS v4, Lucide Icons (responsive across mobile, tablet, and desktop)
 - **Edge & Backend**: Cloudflare Workers + Workers Static Assets (`cf` CLI / `@cloudflare/vite-plugin`), plus optional Express 5 Node server (`server/index.ts`)
 - **Astronomy**: `astronomy-engine`
-- **AI Providers**: Google Gemini API, any OpenAI-compatible endpoint (OpenAI, OpenRouter, Ollama), plus a built-in deterministic **Local Celestial Engine** fallback (works out of the box with zero API key).
+- **AI Providers**:
+  - **Groq** (`gsk_...` auto-routed to `https://api.groq.com/openai/v1` with `openai/gpt-oss-120b` default & automatic model fallback)
+  - **Cloudflare Workers AI** (`@cf/google/gemma-4-26b-a4b-it` edge binding fallback)
+  - **Google Gemini** & any **OpenAI-compatible** endpoint (OpenAI, OpenRouter, local Ollama)
+  - **Local Celestial Engine**: Deterministic plain-English fallback running offline with zero API keys
+
+---
+
+## Security Guardrails
+- **SSRF Protection**: Client-supplied OpenAI-compatible `baseUrl` values are validated via `validateExternalAiBaseUrl` (`https://` required, blocking private/RFC1918/loopback/cloud-metadata IPs and embedded credentials; localhost permitted only in local dev).
+- **Origin-Locked CORS & Rate Limiting**: Cross-origin `POST /api/oracle` calls from unknown origins return `403`, paired with per-IP sliding-window rate limiting (`429`) and strict payload/history role sanitization.
+- **Security Headers & Secret Redaction**: `Content-Security-Policy` (`public/_headers` + Worker), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `x-goog-api-key` header auth for Gemini, and automatic redaction of API keys/bearer tokens in error logs.
 
 ---
 
@@ -51,12 +62,12 @@ It combines JPL/VSOP87-level astronomical ephemeris calculations, Parashari & Ta
 
 ```bash
 npm install
-cp .env.example .env   # Optional: configure GEMINI_API_KEY or OPENAI_API_KEY
+cp .env.example .env   # Optional: configure GEMINI_API_KEY or OPENAI_API_KEY (gsk_... for Groq)
 npm run dev            # Runs locally in Cloudflare Workers runtime (cf dev)
 ```
 
 - Local Cloudflare Dev Server: `http://localhost:5173`
-- Legacy Node/Express Dev Server: `npm run dev:node` (`http://localhost:5173` + `http://localhost:3001`)
+- Node/Express Dev Server: `npm run dev:node` (`http://localhost:5173` + `http://localhost:3001`)
 
 ### Deploying to Cloudflare Workers
 
@@ -66,9 +77,10 @@ npm run build          # Builds Cloudflare Worker + Static Assets & Node dist-se
 npm run deploy         # Runs cf deploy
 ```
 
-To configure optional server-side AI keys on Cloudflare Workers:
+Configure server-side AI secrets on Cloudflare Workers (or in **Workers & Pages → Settings → Variables and Secrets**):
 ```bash
-npx wrangler secret put GEMINI_API_KEY --name astrumoracle
+npx wrangler secret put OPENAI_API_KEY --name astrumoracle   # Supports Groq gsk_... or OpenAI keys
+# Optional: GEMINI_API_KEY, AI_BASE_URL, OPENAI_MODEL
 ```
 
 ### Scripts
@@ -77,12 +89,12 @@ npx wrangler secret put GEMINI_API_KEY --name astrumoracle
 - `npm run build` — Build Cloudflare Worker bundle/assets (`cf build`) and compile Node fallback (`dist-server/`)
 - `npm run deploy` — Deploy to Cloudflare Workers (`cf deploy`)
 - `npm start` — Run compiled Node production server serving API + built assets
-- `npm test` — Run unit tests (`tests/*.test.ts`)
+- `npm test` — Run all unit tests (`tests/*.test.ts` — 21 tests across 4 suites)
 - `npm run typecheck` — Generate Cloudflare Worker types and run TypeScript checks across client, server, and Worker
 
 ### API Endpoints
-- `GET /api/health` — Server status & configured `.env` AI provider availability
+- `GET /api/health` — Server status & configured AI provider availability
 - `GET /api/geocode?q=...&date=...&time=...` — Worldwide city & historical timezone lookup
-- `GET /api/panchang?date=...&tz=...` — Live Vedic Panchang
+- `GET /api/panchang?date=...&tz=...&lat=...&lon=...` — Live Vedic Panchang (with transition end times) & daily Muhurta
 - `POST /api/chart` — Compute full `NatalChart` from birth coordinates
-- `POST /api/oracle` — Run AI or Local Celestial interpretation (`natal`, `tarot`, `synthesis`, `milan`, `daily`, `monthly`, `chat`)
+- `POST /api/oracle` — Run streaming or JSON AI / Local Celestial readings (`natal`, `tarot`, `synthesis`, `milan`, `daily`, `monthly`, `numerology`, `chat`)
